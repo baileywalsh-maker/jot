@@ -50,7 +50,7 @@ async function open({ notes = [], kinds, prefs = {}, w = 390, h = 844, insets, i
     localStorage.clear();
     localStorage.setItem('jot:notes', JSON.stringify(notes));
     if (kinds) localStorage.setItem('jot:kinds', JSON.stringify(kinds));
-    localStorage.setItem('jot:prefs', JSON.stringify(prefs));
+    localStorage.setItem('jot:prefs', JSON.stringify({ morning: false, review: false, ...prefs }));
   }, { notes, kinds, prefs });
   await pg.reload(); await pg.waitForTimeout(500);
   const q = (f, a) => pg.evaluate(f, a);
@@ -445,7 +445,7 @@ const SUITES = {
     ok(await o.q(() => document.getElementById('hund-t').textContent.includes('Work')), 'Date hint names Work too, not just To-do or Remember');
     await o.q(() => { document.getElementById('hcap').value = ''; document.activeElement.blur(); showLists('all'); });
     await o.pg.waitForTimeout(300);
-    ok(await o.q(() => !document.getElementById('list').innerText.includes('undefined') && document.getElementById('list').innerText.includes('Repeats')), 'An odd repeat value shows "Repeats", never "undefined"');
+    ok(await o.q(() => !document.getElementById('list').innerText.includes('undefined') && document.getElementById('list').textContent.includes('Repeats')), 'An odd repeat value shows "Repeats", never "undefined"');
     await o.q(() => { tab = 'uw'; render(); }); await o.pg.waitForTimeout(400);
     ok(await o.q(() => { const t = document.querySelector('#tabs .seg.on'); const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), 'The selected tab scrolls into view');
     // edit sheet
@@ -524,7 +524,7 @@ const SUITES = {
         { id: 'r2', text: 'Passport', type: 'remember', done: false, ts: 2, due: due2, remind: 1440 },
         { id: 'r3', text: 'No reminder on this', type: 'todo', done: false, ts: 3, due, remind: null },
         { id: 'r4', text: 'Already done', type: 'todo', done: true, ts: 4, due, dueTime: '10:00', remind: 0 }]));
-      localStorage.setItem('jot:prefs', JSON.stringify({ lastBackup: today })); }, [due, due2, today]);
+      localStorage.setItem('jot:prefs', JSON.stringify({ lastBackup: today, morning: false, review: false })); }, [due, due2, today]);
     await pg.reload(); await pg.waitForTimeout(800);
     await q(() => navigator.serviceWorker.ready);
     // Settings shows it off, then turn it on
@@ -748,6 +748,7 @@ const SUITES = {
       const u = new URL(req.url, 'http://localhost');
       if (!u.pathname.startsWith('/jot/')) { misses.push(u.pathname); res.writeHead(404, { 'content-type': 'text/html' }); res.end('<h1>404</h1>'); return; }
       const rel = u.pathname.slice(5) || 'index.html';
+      if (rel === 'push.json') { res.writeHead(404, { 'content-type': 'text/html' }); res.end('<h1>404</h1>'); return; }   // this pretend host has no reminder helper
       const f = path.join(APP, rel);
       if (!fs.existsSync(f)) { misses.push(u.pathname); res.writeHead(404, { 'content-type': 'text/html' }); res.end('<h1>404</h1>'); return; }
       res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
@@ -759,7 +760,7 @@ const SUITES = {
     await pg.goto('http://localhost:8766/jot/');
     // what a restored backup from the old address looks like: a locked section with Face ID made elsewhere
     await q(async () => { localStorage.clear(); localStorage.setItem('jot:notes', JSON.stringify([{ id: 'n', text: 'Milk', type: 'shopping', done: false, ts: 1 }]));
-      localStorage.setItem('jot:prefs', JSON.stringify({ lastBackup: '2099-01-01' })); });
+      localStorage.setItem('jot:prefs', JSON.stringify({ lastBackup: '2099-01-01', morning: false, review: false })); });
     await pg.reload(); await pg.waitForTimeout(800);
     ok(await q(() => document.querySelectorAll('#typegrid .tbtn').length === 5 && !!navigator.serviceWorker), 'Jot opens fine from a sub-folder (/jot/)');
     await q(() => navigator.serviceWorker.ready); await pg.waitForTimeout(300);
@@ -885,7 +886,7 @@ const SUITES = {
         localStorage.clear();
         localStorage.setItem('jot:notes', JSON.stringify(notes));
         localStorage.setItem('jot:kinds', JSON.stringify({ shopping: [], todo: [], remember: [], question: [], idea: [] }));
-        localStorage.setItem('jot:prefs', JSON.stringify(prefs));
+        localStorage.setItem('jot:prefs', JSON.stringify({ morning: false, review: false, ...prefs }));
         if (token) localStorage.setItem('jot:sync-token', JSON.stringify(token));
       }, { notes, prefs, token });
       await pg.goto('http://localhost/');
@@ -1042,6 +1043,67 @@ SUITES.extras = async function () {   // v39: work days, snooze, shopping, icon 
     ok(await pg.evaluate(() => loadPushUrl()) === want, label);
     await c.close();
   }
+};
+
+SUITES.look = async function () {   // v40: morning page, Sunday review, shop done, tidier lists, light mode, smooth moves
+  const notesL = [{ id: 'l1', text: 'Pay council tax', type: 'todo', done: false, ts: 1, due: dayOff(-2) }, { id: 'l2', text: 'Call bank', type: 'todo', done: false, ts: 2, due: today },
+    { id: 'p1', text: 'Milk', type: 'shopping', done: true, ts: 3, doneAt: Date.now() - 3600e3 }, { id: 'p2', text: 'Eggs x2', type: 'shopping', done: false, ts: 4 },
+    { id: 'i1', text: 'An idea', type: 'idea', done: false, ts: 5, applied: Date.now() - 86400e3 }, { id: 'f1', text: 'Fix drain', type: 'todo', done: false, ts: 6 }];
+  // morning page
+  let o = await open({ notes: notesL, prefs: { lastBackup: today, me: { name: 'Bailey Walsh' }, review: false, morning: true } });
+  let { q, pg } = o;
+  await pg.waitForTimeout(600);
+  const morningOK = await q(() => new Date().getHours() >= 4);
+  if (morningOK) {
+    ok(await q(() => document.getElementById('morning')?.classList.contains('on') && /Bailey\./.test(document.querySelector('#morning h1').textContent)), 'Morning page shows on the first open of the day, with your first name');
+    ok(await q(() => document.querySelectorAll('#morning [data-mpopen]').length === 2 && document.querySelector('#morning .late') !== null), 'It lists the late note and today\'s note');
+    await q(() => document.getElementById('mp-go').click()); await pg.waitForTimeout(200);
+    ok(await q(() => !document.getElementById('morning').classList.contains('on')), 'Start the day closes it');
+    await pg.reload(); await pg.waitForTimeout(900);
+    ok(await q(() => !document.getElementById('morning')?.classList.contains('on')), 'Only once a day');
+  } else console.log('  (morning page checks skipped: before 4am)');
+  await q(() => { prefs.mornSeen = null; prefs.morning = false; lsSet(K.prefs, prefs); });
+  await pg.reload(); await pg.waitForTimeout(900);
+  ok(await q(() => !document.getElementById('morning')?.classList.contains('on')), 'Switched off in Settings: no morning page');
+  // Sunday review
+  await q(() => { prefs.review = true; prefs.revSeen = null; prefs.bkAsked = null; lsSet(K.prefs, prefs); jobs = [{ id: 'j1', name: 'Hotel', c: '#e0a458', kind: 'employed', rate: 13, start: '17:00', end: '22:00', brk: 0 }];
+    shifts = [{ id: 's1', job: 'j1', date: ymd(addDays(new Date(), -1)), start: '17:00', end: '22:15', brk: 0, sent: null }]; saveHours(); });
+  await pg.reload(); await pg.waitForTimeout(900);
+  ok(await q(() => document.getElementById('review')?.classList.contains('on')), 'Sunday review shows once a week');
+  ok(await q(() => [...document.querySelectorAll('#review .st b')].map(b => b.textContent).join('|') === '1|1|5h 15m'), 'Your week: 1 ticked off, 1 idea applied, 5h 15m worked');
+  await q(() => document.querySelector('#ra-shop button').click()); await pg.waitForTimeout(150);
+  ok(!(await o.saved()).some(n => n.id === 'p1') && (await o.saved()).some(n => n.id === 'p2'), 'Clear ticked shopping removes only ticked items');
+  await q(() => document.querySelector('#ra-late button').click()); await pg.waitForTimeout(150);
+  ok((await o.saved()).find(n => n.id === 'l1').due > today, 'Moving late notes puts them in the future');
+  ok(await q(() => document.querySelectorAll('#review [data-rasend]').length === 1), 'Unsent shifts are offered with a Send button');
+  await q(() => document.getElementById('rv-done').click()); await pg.waitForTimeout(200);
+  await pg.reload(); await pg.waitForTimeout(900);
+  ok(await q(() => !document.getElementById('review')?.classList.contains('on')), 'Not again the same week');
+  ok(o.errs.length === 0, 'No JS errors ' + o.errs.join(' | '));
+  await o.ctx.close();
+  // shop done + tidier lists + light mode
+  o = await open({ notes: [{ id: 'a', text: 'Milk', type: 'shopping', done: true, ts: 1 }, { id: 'b', text: 'Eggs', type: 'shopping', done: true, ts: 2 },
+    { id: 'c', text: 'A very long to-do that goes on and on and on so that it would never fit on one line of a phone', type: 'todo', done: false, ts: 3, due: dayOff(2), kinds: ['Errand'] }], kinds: KINDS, prefs: { lastBackup: today } });
+  ({ q, pg } = o);
+  await q(() => showLists('shopping')); await pg.waitForTimeout(300);
+  ok(await q(() => /Shop done/.test(document.querySelector('.shopdone')?.textContent || '')), 'Everything ticked: Shop done card shows');
+  await q(() => document.getElementById('shop-clear').click()); await pg.waitForTimeout(200);
+  ok(!(await o.saved()).some(n => n.type === 'shopping'), 'Clear list empties ticked shopping');
+  await q(() => document.getElementById('toast-b').click()); await pg.waitForTimeout(200);
+  ok((await o.saved()).filter(n => n.type === 'shopping').length === 2, 'Undo brings them back');
+  await q(() => showLists('todo')); await pg.waitForTimeout(300);
+  ok(await q(() => { const r = document.querySelector('[data-id="c"] .note'); const t = r.querySelector('.txt'); return r.getBoundingClientRect().height < 50 && getComputedStyle(t).whiteSpace === 'nowrap' && !!r.querySelector('.meta .k'); }), 'Tidier lists: a long note stays on one line, with its tag beside it');
+  await q(() => { prefs.theme = 'light'; applyTheme(); });
+  ok(await q(() => document.documentElement.dataset.theme === 'light' && getComputedStyle(document.body).backgroundColor === 'rgb(246, 243, 238)' && document.querySelector('meta[name="theme-color"]').content === '#f6f3ee'), 'Light mode switches the colours and the phone bar');
+  await q(() => { prefs.theme = 'dark'; applyTheme(); });
+  ok(await q(() => document.documentElement.dataset.theme === 'dark'), 'Back to dark');
+  await q(() => { showHome(); }); await pg.waitForTimeout(300);
+  await q(() => document.querySelector('#home [data-home="shopping"]').click()); await pg.waitForTimeout(700);
+  ok(await q(() => document.body.classList.contains('in-lists') && tab === 'shopping'), 'Tapping a category still opens its list (with the grow animation where the phone supports it)');
+  await q(() => document.getElementById('b-back').click()); await pg.waitForTimeout(700);
+  ok(await q(() => !document.body.classList.contains('in-lists')), 'Back returns home');
+  ok(o.errs.length === 0, 'No JS errors ' + o.errs.join(' | '));
+  await o.ctx.close();
 };
 
 // The reminder helper (Cloudflare Worker), run here with a fake store and a fake push service.

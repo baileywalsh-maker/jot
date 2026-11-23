@@ -145,6 +145,70 @@
   .gh .n{font-weight:600; color:var(--text3); font-variant-numeric:tabular-nums;}
 
   .row{position:relative; margin-bottom:8px; border-radius:15px; overflow:hidden;}
+  /* v40 tidier lists: one line per note, date and tag on the right (matches the approved mock) */
+  .lists .ltitle{padding:2px 2px 0 !important;} .lists .ltitle h1{font-size:24px !important;}
+  .lists .tabs{padding:6px 0 !important;} .lists .tabs .seg{padding:6px 12px !important; font-size:13.5px !important;}
+  .lists .due{padding:7px 12px !important; min-height:0 !important; margin-bottom:8px !important; font-size:13.5px !important;}
+  .lists .capture{padding:8px 12px 0 !important; min-height:0 !important;}
+  .lists #cap{height:22px !important; min-height:0 !important;}
+  .lists .kindbar .chip{padding:5px 12px !important; font-size:13.5px !important;}
+  .lists .gcard .note{padding:9px 13px !important; gap:11px !important;}
+  .lists .gcard .tick{width:22px !important; height:22px !important;}
+  .lists .note .body{display:flex !important; align-items:center; gap:8px; min-width:0;}
+  .lists .note .txt{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:15.5px;}
+  .lists .note .meta{margin:0 !important; flex:0 0 auto; flex-wrap:nowrap !important; max-width:60%; overflow:hidden; font-size:12.5px;}
+  .lists .note .meta > span{flex-shrink:0;}
+  .lists .note .meta .ago, .lists .note .meta .rp i{display:none !important;}
+  /* v40 shop done */
+  .shopdone{margin:4px 0 14px; background:linear-gradient(160deg, rgba(127,176,105,.22), rgba(127,176,105,.06)); border:1px solid rgba(127,176,105,.35);
+    border-radius:22px; padding:22px 20px; text-align:center; animation:pop .45s var(--spring);}
+  .shopdone .ok{width:54px; height:54px; border-radius:50%; background:var(--shop); margin:0 auto 12px; display:flex; align-items:center; justify-content:center; color:#10210a;}
+  .shopdone .ok svg{width:28px; height:28px;}
+  .shopdone b{font-family:var(--round); font-size:24px; display:block;} .shopdone span{color:var(--text2); font-size:14px;}
+  .shopdone button{margin-top:14px; font:inherit; font-weight:800; background:var(--shop); color:#10210a; border:none; border-radius:14px; padding:11px 22px;}
+  @keyframes pop{from{transform:scale(.92); opacity:0;} to{transform:none; opacity:1;}}
+  .note.done .txt{text-decoration:line-through; text-decoration-color:var(--text3); transition:color .3s;}
+  /* v40 morning page + Sunday review: full-screen pages */
+  .mp{position:fixed; inset:0; z-index:80; background:var(--bg); padding:calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px);
+    display:none; flex-direction:column; overflow:auto; -webkit-overflow-scrolling:touch;}
+  .mp.on{display:flex; animation:fadein .35s var(--ease);}
+  .mp .in{max-width:560px; width:100%; margin:0 auto; display:flex; flex-direction:column; flex:1;}
+  .mp .d{font-size:13px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--text3);}
+  .mp h1{font-family:var(--round); font-size:38px; line-height:1.08; margin:6px 0 18px;}
+  .mp .sec{font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--text3); margin:16px 2px 8px;}
+  .mp .it{width:100%; display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:13px 14px; margin-bottom:8px; font:inherit; color:var(--text); text-align:left;}
+  .mp .it i{width:10px; height:10px; border-radius:50%; flex-shrink:0;}
+  .mp .it b{flex:1; min-width:0; font-size:16px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .mp .it em{font-style:normal; font-size:13px; font-weight:800; padding:4px 9px; border-radius:8px; background:var(--card3); color:var(--text2); white-space:nowrap;}
+  .mp .it em.late{background:rgba(217,114,95,.18); color:var(--late);}
+  .mp .more{font-size:13.5px; color:var(--text3); margin:0 4px 6px;}
+  .mp .go{margin-top:auto; background:var(--cream); color:#17140f; border:none; border-radius:20px; font:inherit; font-weight:800; font-size:18px; padding:18px; width:100%;}
+  .mp .stats{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px;}
+  .mp .st{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px 12px;}
+  .mp .st b{display:block; font-family:var(--round); font-size:26px; font-variant-numeric:tabular-nums;} .mp .st span{font-size:12.5px; color:var(--text3); font-weight:700;}
+  .mp .act{display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 12px 12px 15px; margin-bottom:8px;}
+  .mp .act div{flex:1; min-width:0;} .mp .act b{display:block; font-size:15.5px;} .mp .act span{font-size:13px; color:var(--text3);}
+  .mp .act button{font:inherit; font-weight:800; font-size:14px; background:var(--card3); color:var(--text); border:none; border-radius:12px; padding:9px 14px; flex-shrink:0;}
+  .mp .act button.y{background:var(--cream); color:#17140f;}
+  .mp .act.doneit{opacity:.55;} .mp .act.doneit button{pointer-events:none;}
+  .mp .skip{background:none; border:none; color:var(--text3); font:inherit; font-weight:700; font-size:14px; padding:12px; margin-top:6px;}
+  /* v40 smooth moves: category button grows into its list */
+  ::view-transition-group(hero){animation-duration:.38s; animation-timing-function:cubic-bezier(.2,.8,.2,1);}
+  ::view-transition-old(root), ::view-transition-new(root){animation-duration:.25s;}
+  body.vt .lists, body.vt .home{animation:none !important;}
+  /* v40 settings: theme picker */
+  .themepick{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; padding:10px 14px 12px;}
+  .themepick button{height:40px; border-radius:12px; border:1px solid var(--line2); background:none; color:var(--text2); font:inherit; font-weight:800; font-size:14px;}
+  .themepick button.on{background:var(--cream); border-color:var(--cream); color:#17140f;}
+  /* v40 light mode */
+  :root[data-theme=light]{--bg:#f6f3ee; --bg2:#efebe4; --card:#ffffff; --card2:#f4f0ea; --card3:#ebe6de; --line:#e6e0d6; --line2:#d9d2c6;
+    --text:#1c1a17; --text2:#5e584f; --text3:#8f887d; --cream:#2b2620; --cream-dim:rgba(43,38,32,.08); color-scheme:light;}
+  :root[data-theme=light] .dock{background:rgba(255,255,255,.88); border-color:rgba(0,0,0,.08); box-shadow:0 14px 40px rgba(0,0,0,.14);}
+  :root[data-theme=light] .dock button{color:var(--text2);}
+  :root[data-theme=light] .dock button.on{color:#fff;}
+  :root[data-theme=light] .scrim{background:rgba(40,32,20,.28);}
+  :root[data-theme=light] .mp .go, :root[data-theme=light] .mp .act button.y, :root[data-theme=light] .hw-send, :root[data-theme=light] .tw-go,
+  :root[data-theme=light] .ht-tabs i, :root[data-theme=light] .jb-day.on, :root[data-theme=light] .themepick button.on{color:#fff;}
   .txt .qty{display:inline-block; margin-left:7px; padding:1px 7px; border-radius:7px; background:var(--card3); color:var(--text2); font-size:.8em; font-weight:800; vertical-align:1px;}
   .group.aisle .gh{font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--text3);}
   .reveal{
@@ -1130,6 +1194,14 @@
   <h2>Settings</h2>
 
   <div class="card" id="stats"></div>
+
+  <label class="lab">Look</label>
+  <div class="card">
+    <div class="themepick" id="themepick"><button data-theme="dark">Dark</button><button data-theme="light">Light</button><button data-theme="auto">Match phone</button></div>
+    <div class="li"><div class="grow">Morning page<div class="small">First open each day: what's late, due and today's work</div></div><label class="toggle"><input type="checkbox" id="t-morning"><span></span></label></div>
+    <div class="li"><div class="grow">Sunday review<div class="small">Your week, plus one-tap tidy-ups</div></div><label class="toggle"><input type="checkbox" id="t-review"><span></span></label></div>
+  </div>
+  <button class="btn soft" id="rev-open">Open Sunday review now</button>
 
   <label class="lab">Feel</label>
   <div class="card">
@@ -2676,14 +2748,14 @@ function noteRow(n){
   const late = !n.done && n.due && n.due <= today();
   const meta = [];
   if(lab) meta.push('<span class="d '+lab.cls+'">'+ICON.cal+esc(lab.txt)+'</span>');
-  if(n.repeat) meta.push('<span>'+ICON.rep+(REPEAT_LABEL[n.repeat] || 'Repeats')+'</span>');
+  if(n.repeat) meta.push('<span class="rp">'+ICON.rep+'<i>'+(REPEAT_LABEL[n.repeat] || 'Repeats')+'</i></span>');
   if(n.remind !== null && n.remind !== undefined && n.remind !== '' && n.due) meta.push('<span>'+ICON.bell+'</span>');
   kindsOf(n).forEach(k=>
     meta.push('<span class="k" style="color:'+kindColour(k, n.type)+'">'+esc(k)+'</span>'));
   if(isApplied(n)) meta.push('<span class="applied">'+ICON.spark+'Applied '+ago(n.applied).replace(/^Just now$/,'just now')+'</span>');
   if(n.notes) meta.push('<span>'+ICON.note+'</span>');
   if(n.photos && n.photos.length) meta.push('<span>'+ICON.cam+(n.photos.length>1?n.photos.length:'')+'</span>');
-  if(!lab) meta.push('<span>'+ago(n.ts)+'</span>');
+  if(!lab) meta.push('<span class="ago">'+ago(n.ts)+'</span>');
   const cls = 'note'+(n.done?' done':'')+(n.pinned?' pinned':'')+(late?' late':'')+(isApplied(n)?' appliedNote':'');
   return '<div class="row'+(arrivedIds.has(n.id)?' arriving':'')+'" data-id="'+n.id+'">'+
     '<div class="reveal"><span class="l">'+
@@ -2704,7 +2776,7 @@ function questionRow(n){
   const when = answered && n.answeredAt ? 'Answered '+ago(n.answeredAt).replace(/^Just now$/,'just now') : null;
   const meta = answered
     ? '<span>'+esc(when || 'Answered')+'</span>'
-    : '<span class="wait">Waiting for an answer</span><span>'+ago(n.ts)+'</span>';
+    : '<span class="wait">Waiting</span><span class="ago">'+ago(n.ts)+'</span>';
   return '<div class="row'+(arrivedIds.has(n.id)?' arriving':'')+'" data-id="'+n.id+'">'+
     '<div class="reveal"><span class="l"></span><span class="r">Delete'+ICON.bin+'</span></div>'+
     '<div class="note q'+(n.pinned?' pinned':'')+'">'+
@@ -2844,7 +2916,11 @@ function render(){
         esc(typeName(t))+'<span class="n">'+items.length+'</span></div>'+gcard(items.map(noteRow).join(''))+'</div>';
     });
   }
+  { const shop = notes.filter(n=>n.type==='shopping');
+    if(tab === 'shopping' && !(searching && query) && shop.length && shop.every(n=>n.done))
+      h = '<div class="shopdone"><div class="ok">'+ICON.check+'</div><b>Shop done</b><span>'+shop.length+' item'+(shop.length===1?'':'s')+' ticked off</span><br><button id="shop-clear">Clear list</button></div>' + (vis.length ? h : ''); }
   $('list').innerHTML = h;
+  if($('shop-clear')) $('shop-clear').onclick = clearShop;
   arrivedIds.clear();
   if($('send-claude')){ const k = kindFilter; $('send-claude').onclick = ()=> sendToClaude(k); }
   schedulePushSync();
@@ -3114,7 +3190,11 @@ function upNext(){
 
 function homeTap(type){
   const raw = hcap.value.trim();
-  if(!raw){ feel('tap'); showLists(type); return; }
+  if(!raw){
+    feel('tap'); heroType = type;
+    morph(()=> showLists(type), document.querySelector('#home [data-home="'+type+'"]'), ()=> document.querySelector('#lists .top'));
+    return;
+  }
   // An idea without the right kind gets lost, so ask rather than guess.
   if(kindsFor(type).length > 1){ choosingKind = type; feel('tap'); paintHome(); return; }
   const only = kindsFor(type).length === 1 ? [kindsFor(type)[0]] : null;
@@ -4058,9 +4138,11 @@ function showLists(t){
   window.scrollTo(0, 0);
 }
 function showHome(){
-  document.body.classList.remove('in-lists');
-  render();
-  window.scrollTo(0, 0);
+  const back = heroType && document.body.classList.contains('in-lists') ? heroType : null;
+  heroType = null;
+  const go = ()=>{ document.body.classList.remove('in-lists'); render(); window.scrollTo(0, 0); };
+  if(back) morph(go, document.querySelector('#lists .top'), ()=> document.querySelector('#home [data-home="'+back+'"]'));
+  else go();
 }
 window.addEventListener('popstate', ()=>{ if(document.body.classList.contains('in-lists')) showHome(); });
 
@@ -4075,6 +4157,7 @@ function toggleTick(id){
     return;
   }
   n.done = !n.done;
+  if(n.done) n.doneAt = Date.now(); else delete n.doneAt;
   lsSet(K.notes, notes);
   feel(n.done ? 'tick' : 'untick');
   // All ticked in a shopping trip? That deserves a little moment.
@@ -4112,6 +4195,15 @@ function removeNote(id){
   });
 }
 
+// One tap from the Shop done card: empties ticked shopping, with Undo.
+function clearShop(){
+  const gone = notes.filter(n=>n.type==='shopping' && n.done);
+  if(!gone.length) return;
+  const keep = notes.slice();
+  notes = notes.filter(n=>!(n.type==='shopping' && n.done));
+  lsSet(K.notes, notes); feel('remove'); render();
+  toast('Cleared '+gone.length, 'Undo', ()=>{ notes = keep; lsSet(K.notes, notes); feel('add'); render(); });
+}
 async function clearTicked(){
   const list = notes.filter(n=>n.done && (tab==='all' || n.type===tab));
   if(!list.length) return;
@@ -4582,6 +4674,9 @@ function paintMore(){
   $('t-sound').checked = !!prefs.sound;
   $('t-haptic').checked = !!prefs.haptic;
   $('t-ibadge').checked = !!prefs.iconBadge;
+  $('t-morning').checked = prefs.morning !== false;
+  $('t-review').checked = prefs.review !== false;
+  paintThemePick();
   $('t-shortcut').checked = !!prefs.shortcut;
   paintPush(); paintSync();
   if(prefs.pushHelper !== true) helperHere().then(r=>{ if(r !== null && $('more').classList.contains('on')) paintPush(); });
@@ -5236,6 +5331,122 @@ function weekStartYMD(d){
   r.setDate(r.getDate() - r.getDay());   // back to Sunday
   return ymd(r);
 }
+// =====================================================================
+// v40: theme, morning page, Sunday review, smooth moves
+// =====================================================================
+function themeNow(){ const t = prefs.theme || 'dark'; return t === 'auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t; }
+function applyTheme(){
+  const t = themeNow();
+  document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name="theme-color"]'); if(m) m.content = t === 'light' ? '#f6f3ee' : '#0c0d10';
+}
+try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', ()=>{ if(prefs.theme === 'auto') applyTheme(); }); }catch(e){}
+function paintThemePick(){ const t = prefs.theme || 'dark'; document.querySelectorAll('#themepick [data-theme]').forEach(b=> b.classList.toggle('on', b.dataset.theme === t)); }
+document.querySelectorAll('#themepick [data-theme]').forEach(b=> b.onclick = ()=>{ feel('select'); prefs.theme = b.dataset.theme; lsSet(K.prefs, prefs); applyTheme(); paintThemePick(); });
+$('t-morning').onchange = e=>{ prefs.morning = e.target.checked; lsSet(K.prefs, prefs); feel('select'); };
+$('t-review').onchange = e=>{ prefs.review = e.target.checked; lsSet(K.prefs, prefs); feel('select'); };
+$('rev-open').onclick = ()=>{ feel('tap'); closeSheet('more'); showReview(); };
+
+function mpPage(id){ let el = $(id); if(!el){ el = document.createElement('div'); el.className = 'mp'; el.id = id; document.body.appendChild(el); } return el; }
+function mpClose(id){ const el = $(id); if(el){ el.classList.remove('on'); } sfx('close'); }
+const mpItem = (n, cls)=> '<button class="it" data-mpopen="'+n.id+'"><i style="background:'+typeColour(n.type)+'"></i><b>'+esc(n.type === 'shopping' ? shopSplit(n.text).name : n.text)+'</b><em class="'+(cls||'')+'">'+esc((dueLabel(n)||{}).txt || '')+'</em></button>';
+
+// Morning page: first open of the day (from 4am), only if there's something to see.
+function morningData(){
+  const t0 = today();
+  const late = sortNotes(notes.filter(n=>!n.done && n.due && n.due < t0));
+  const due = sortNotes(notes.filter(n=>!n.done && n.due === t0));
+  const work = jobs.filter(j=>!j.archived && j.start && j.end && worksOn(j));
+  return {late, due, work};
+}
+function maybeMorning(){
+  if(prefs.morning === false || prefs.mornSeen === today() || new Date().getHours() < 4) return false;
+  if(document.querySelector('.sheet.on') || inHours()) return false;
+  const d = morningData();
+  if(!d.late.length && !d.due.length && !d.work.length) return false;
+  showMorning(d); return true;
+}
+function showMorning(d){
+  d = d || morningData();
+  prefs.mornSeen = today(); lsSet(K.prefs, prefs);
+  const name = ((prefs.me && prefs.me.name) || '').trim().split(/\s+/)[0];
+  const h = new Date().getHours();
+  const hi = (h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening') + (name ? ', '+esc(name) : '') + '.';
+  const cap = (list, cls)=> list.slice(0, 5).map(n=>mpItem(n, cls)).join('') + (list.length > 5 ? '<div class="more">+ '+(list.length-5)+' more in Lists</div>' : '');
+  const el = mpPage('morning');
+  el.innerHTML = '<div class="in"><div class="d">'+new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'})+'</div><h1>'+hi+'</h1>'+
+    (d.late.length ? '<div class="sec">Late</div>'+cap(d.late, 'late') : '')+
+    (d.due.length ? '<div class="sec">Today</div>'+cap(d.due) : '')+
+    (d.work.length ? '<div class="sec">Work</div>'+d.work.map(j=>'<button class="it" data-mpwork="1"><i style="background:'+j.c+'"></i><b>'+esc(j.name)+'</b><em>'+tShow(j.start)+'–'+tShow(j.end)+'</em></button>').join('') : '')+
+    '<button class="go" id="mp-go" style="margin-top:26px;">Start the day</button></div>';
+  el.classList.add('on'); sfx('open');
+  $('mp-go').onclick = ()=>{ feel('tap'); mpClose('morning'); };
+  el.querySelectorAll('[data-mpopen]').forEach(b=> b.onclick = ()=>{ feel('tap'); mpClose('morning'); openEdit(b.dataset.mpopen); });
+  el.querySelectorAll('[data-mpwork]').forEach(b=> b.onclick = ()=>{ feel('tap'); mpClose('morning'); openHours(); });
+}
+
+// Sunday review: first open on or after Sunday, once a week. Replaces the old backup prompt.
+function weekAgoMs(){ return Date.now() - 7*86400000; }
+function reviewData(){
+  const since = weekAgoMs(), wk = ymd(new Date(since));
+  const ticked = notes.filter(n=>n.done && n.doneAt && n.doneAt >= since).length;
+  const applied = notes.filter(n=>isApplied(n) && n.applied >= since).length;
+  const mins = shifts.filter(s=>s.date > wk && s.date <= today()).reduce((a,s)=>a+shiftMins(s), 0);
+  const shopDone = notes.filter(n=>n.type==='shopping' && n.done);
+  const late = notes.filter(n=>!n.done && n.due && n.due < today() && TYPES[n.type] && TYPES[n.type].dated);
+  const unsentJobs = jobs.map(j=>({j, un:unsentOf(j.id)})).filter(x=>x.un.length);
+  return {ticked, applied, mins, shopDone, late, unsentJobs};
+}
+function maybeReview(){
+  if(prefs.review === false) return false;
+  const ws = weekStartYMD(new Date());
+  if(prefs.revSeen === ws || prefs.bkAsked === ws) return false;   // once a week
+  if(notes.length < 5 && !jobs.length) return false;
+  if(document.querySelector('.sheet.on') || inHours()) return false;
+  prefs.revSeen = ws; prefs.bkAsked = ws; lsSet(K.prefs, prefs);
+  showReview(); return true;
+}
+function showReview(){
+  const d = reviewData();
+  const last = lastSafeCopy();
+  const age = last ? Math.floor((parseYMD(today()) - parseYMD(last))/86400000) : null;
+  const nextMon = (()=>{ const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); return x; })();
+  const moveTo = new Date().getDay() === 0 ? ymd(nextMon) : ymd(addDays(new Date(), 1));
+  const moveLab = new Date().getDay() === 0 ? 'Move to Mon' : 'Move to tomorrow';
+  const el = mpPage('review');
+  const acts = [];
+  if(d.shopDone.length) acts.push('<div class="act" id="ra-shop"><div><b>Clear ticked shopping</b><span>'+d.shopDone.length+' item'+(d.shopDone.length===1?'':'s')+'</span></div><button>Clear</button></div>');
+  if(d.late.length) acts.push('<div class="act" id="ra-late"><div><b>'+d.late.length+' late note'+(d.late.length===1?'':'s')+'</b><span>'+esc(d.late.slice(0,2).map(n=>n.text).join(', '))+(d.late.length>2?'…':'')+'</span></div><button>'+moveLab+'</button></div>');
+  d.unsentJobs.forEach(x=> acts.push('<div class="act" data-rasend="'+x.j.id+'"><div><b>'+x.un.length+' shift'+(x.un.length===1?'':'s')+' not sent</b><span>'+esc(x.j.name)+' · '+hmTxt(x.un.reduce((a,s)=>a+shiftMins(s),0))+'</span></div><button>Send</button></div>'));
+  acts.push('<div class="act'+(age === 0 ? ' doneit' : '')+'" id="ra-bk"><div><b>Back up</b><span>'+(!last ? 'Never backed up' : age === 0 ? 'Done today' : 'Last backup '+age+' day'+(age===1?'':'s')+' ago')+'</span></div><button class="y">Back up</button></div>');
+  el.innerHTML = '<div class="in"><div class="d">Sunday review</div><h1>Your week.</h1>'+
+    '<div class="stats"><div class="st"><b>'+d.ticked+'</b><span>Ticked off</span></div><div class="st"><b>'+d.applied+'</b><span>Ideas applied</span></div><div class="st"><b>'+(d.mins ? hmTxt(d.mins) : '0h')+'</b><span>Worked</span></div></div>'+
+    '<div class="sec">Tidy up</div>'+acts.join('')+
+    '<button class="go" id="rv-done" style="margin-top:22px;">Done</button></div>';
+  el.classList.add('on'); sfx('open');
+  const done = id=>{ const a = $(id); if(a){ a.classList.add('doneit'); } };
+  $('rv-done').onclick = ()=>{ feel('tap'); mpClose('review'); };
+  if($('ra-shop')) $('ra-shop').querySelector('button').onclick = ()=>{ notes = notes.filter(n=>!(n.type==='shopping' && n.done)); lsSet(K.notes, notes); feel('remove'); render(); done('ra-shop'); $('ra-shop').querySelector('span').textContent = 'Cleared'; };
+  if($('ra-late')) $('ra-late').querySelector('button').onclick = ()=>{ d.late.forEach(n=>{ n.due = moveTo; }); lsSet(K.notes, notes); feel('select'); render(); done('ra-late'); $('ra-late').querySelector('span').textContent = 'Moved to '+dueLabel(d.late[0]).txt.toLowerCase(); };
+  el.querySelectorAll('[data-rasend]').forEach(a=> a.querySelector('button').onclick = ()=>{ feel('tap'); mpClose('review'); openHours(); hoursTab = 'send'; renderHours(); });
+  $('ra-bk').querySelector('button').onclick = async ()=>{ await backUp(); if(prefs.lastBackup === today()){ done('ra-bk'); $('ra-bk').querySelector('span').textContent = 'Done today'; } };
+}
+
+// Smooth moves: the tapped category button grows into its list, and shrinks back.
+let heroType = null;
+function morph(change, fromEl, toEl){
+  if(!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || !fromEl){ change(); return; }
+  document.body.classList.add('vt');
+  fromEl.style.viewTransitionName = 'hero';
+  const vt = document.startViewTransition(()=>{
+    fromEl.style.viewTransitionName = '';
+    change();
+    const t = typeof toEl === 'function' ? toEl() : toEl;
+    if(t) t.style.viewTransitionName = 'hero';
+  });
+  vt.finished.finally(()=>{ document.body.classList.remove('vt'); document.querySelectorAll('[style*="view-transition-name"]').forEach(e=> e.style.viewTransitionName = ''); });
+}
+
 async function maybeSundayBackup(){
   if(notes.length < 5) return;                     // nothing worth nagging about yet
   const ws = weekStartYMD(new Date());
@@ -5255,15 +5466,16 @@ async function maybeSundayBackup(){
 let watched = today();
 function dayWatch(){
   const t = today();
-  if(t !== watched){ watched = t; render(); maybeSundayBackup(); }
+  if(t !== watched){ watched = t; render(); if(!maybeReview()) maybeMorning(); }
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) dayWatch(); });
 window.addEventListener('focus', dayWatch);
 window.addEventListener('pageshow', dayWatch);
 setInterval(dayWatch, 60000);
 
+applyTheme();
 render(); grow(); hgrow();
-setTimeout(maybeSundayBackup, 900);   // let the app settle before asking
+setTimeout(()=>{ if(!maybeReview()) maybeMorning(); }, 600);
 setTimeout(()=>{ if(prefs.syncEnabled) syncNow({auto:true, quiet:true}); }, 2000);   // pull in anything Muse added, if sync is on
 
 // Came in by tapping a notification?

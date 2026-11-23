@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v39.** The version lives on line 1 of `sw.js` as
+**Current version: v40.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -245,4 +245,16 @@ Bailey's phone. Same pattern, separate private repos.
   VAPID keys once (as Worker secrets), then commits `push.json` (helper address) and
   `push-status.txt` (ok / waiting / failed: reason). Jot reads `push.json` (only *.workers.dev
   accepted); sw.js never caches it. Helper stores ids + times only. Tests: `helper` suite.
+
+## v40 (23 Nov 2026) — the look sweep (all approved from mocks)
+- **Morning page** (`#morning`, `maybeMorning`): first open each day from 4am, if anything is late,
+  due today, or a job works today. Tap a note to open it, a job to open Hours. Settings → Look → Morning page.
+- **Sunday review** (`#review`, `maybeReview`): first open on/after Sunday, once a week (`prefs.revSeen`).
+  Replaces the old Sunday backup prompt. Stats: ticked off (uses new `note.doneAt`), ideas applied, hours.
+  Tidy-ups: clear ticked shopping, move late notes, send unsent shifts, back up. Also "Open Sunday review now".
+- **Tidier lists**: one line per note, date/tag on the right; "ago" and repeat words hidden (CSS under `.lists`).
+- **Shop done** card when every shopping item is ticked; Clear list with Undo (`clearShop`).
+- **Light mode**: Settings → Look → Dark / Light / Match phone (`prefs.theme`, `applyTheme`, `:root[data-theme=light]`).
+- **Smooth moves**: category button grows into its list and back (View Transitions, `morph`; plain switch where unsupported).
+- Tests set `morning:false, review:false` by default; the `look` suite turns them on.
 
