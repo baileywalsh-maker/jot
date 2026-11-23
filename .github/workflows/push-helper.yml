@@ -33,7 +33,7 @@ jobs:
         if: steps.key.outputs.have == 'yes'
         working-directory: _source/push-worker
         run: |
-          set -o pipefail
+          set +e
           fail(){ echo "$(date -u +%FT%TZ) failed: $1" > ../../push-status.txt; echo "::error::$1"; exit 0; }
           npm i -g wrangler@3 >/dev/null 2>&1 || fail "could not install wrangler"
           findkv(){ npx wrangler kv namespace list 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const a=JSON.parse(s);const n=a.find(x=>/^jot-push-JOT$/.test(x.title));process.stdout.write(n?n.id:'')}catch(e){}})"; }
@@ -41,6 +41,7 @@ jobs:
           if [ -z "$ID" ]; then npx wrangler kv namespace create JOT > /tmp/kv.txt 2>&1 || fail "could not make storage: $(tail -c 300 /tmp/kv.txt | tr '\n' ' ')"; ID=$(findkv); fi
           [ -n "$ID" ] || fail "storage made but not found"
           sed -i "s/KV_ID_SET_BY_WORKFLOW/$ID/" wrangler.toml
+          echo "$(date -u +%FT%TZ) failed: stopped part-way (storage ready, deploy not done)" > ../../push-status.txt
           npx wrangler deploy > /tmp/dep.txt 2>&1 || fail "deploy: $(grep -iE 'error|subdomain' /tmp/dep.txt | head -3 | tr '\n' ' ')"
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/dep.txt | head -1)
           [ -n "$URL" ] || fail "deployed but no workers.dev address (open Workers & Pages in Cloudflare once to set one up)"
@@ -53,6 +54,7 @@ jobs:
           echo "{\"url\": \"$URL/\"}" > ../../push.json
           echo "$(date -u +%FT%TZ) ok: $URL" > ../../push-status.txt
       - name: Save the result to the repo
+        if: always()
         run: |
           git config user.name "jot-helper-bot"; git config user.email "actions@users.noreply.github.com"
           for f in push.json push-status.txt; do [ -f "$f" ] && git add "$f"; done
