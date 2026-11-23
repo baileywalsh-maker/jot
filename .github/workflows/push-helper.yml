@@ -55,5 +55,5 @@ jobs:
       - name: Save the result to the repo
         run: |
           git config user.name "jot-helper-bot"; git config user.email "actions@users.noreply.github.com"
-          git add push.json push-status.txt 2>/dev/null || true
+          for f in push.json push-status.txt; do [ -f "$f" ] && git add "$f"; done
           if ! git diff --cached --quiet; then git commit -m "Reminder helper: $(cut -c1-60 push-status.txt)"; git pull --rebase -q origin main; git push -q origin HEAD:main; fi
