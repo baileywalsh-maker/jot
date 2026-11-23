@@ -1,0 +1,59 @@
+# Sets up Jot's reminder helper on Cloudflare (free) and keeps it updated.
+# Needs ONE repo secret: CLOUDFLARE_API_TOKEN (Cloudflare "Edit Cloudflare Workers" token).
+# On success it writes push.json (the helper's address) so Jot finds it by itself.
+# On failure it writes push-status.txt so Claude can see what went wrong.
+name: Reminder helper
+on:
+  push:
+    branches: [main]
+    paths: ['_source/push-worker/**', '.github/workflows/push-helper.yml', 'push-retry.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: push-helper
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for the Cloudflare key
+        id: key
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "have=no" >> $GITHUB_OUTPUT; else echo "have=yes" >> $GITHUB_OUTPUT; fi
+      - name: Note that the key is missing
+        if: steps.key.outputs.have == 'no'
+        run: |
+          echo "$(date -u +%FT%TZ) waiting: no CLOUDFLARE_API_TOKEN secret in this repo yet" > push-status.txt
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.have == 'yes'
+        with: { node-version: 20 }
+      - name: Deploy
+        if: steps.key.outputs.have == 'yes'
+        working-directory: _source/push-worker
+        run: |
+          set -o pipefail
+          fail(){ echo "$(date -u +%FT%TZ) failed: $1" > ../../push-status.txt; echo "::error::$1"; exit 0; }
+          npm i -g wrangler@3 >/dev/null 2>&1 || fail "could not install wrangler"
+          findkv(){ npx wrangler kv namespace list 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const a=JSON.parse(s);const n=a.find(x=>/^jot-push-JOT$/.test(x.title));process.stdout.write(n?n.id:'')}catch(e){}})"; }
+          ID=$(findkv)
+          if [ -z "$ID" ]; then npx wrangler kv namespace create JOT > /tmp/kv.txt 2>&1 || fail "could not make storage: $(tail -c 300 /tmp/kv.txt | tr '\n' ' ')"; ID=$(findkv); fi
+          [ -n "$ID" ] || fail "storage made but not found"
+          sed -i "s/KV_ID_SET_BY_WORKFLOW/$ID/" wrangler.toml
+          npx wrangler deploy > /tmp/dep.txt 2>&1 || fail "deploy: $(grep -iE 'error|subdomain' /tmp/dep.txt | head -3 | tr '\n' ' ')"
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/dep.txt | head -1)
+          [ -n "$URL" ] || fail "deployed but no workers.dev address (open Workers & Pages in Cloudflare once to set one up)"
+          if ! npx wrangler secret list 2>/dev/null | grep -q VAPID_JWK; then
+            node make-vapid.mjs > /tmp/v.txt
+            sed -n 1p /tmp/v.txt | npx wrangler secret put VAPID_PUBLIC >/dev/null 2>&1 || fail "could not save key 1"
+            sed -n 2p /tmp/v.txt | npx wrangler secret put VAPID_JWK >/dev/null 2>&1 || fail "could not save key 2"
+            rm -f /tmp/v.txt
+          fi
+          echo "{\"url\": \"$URL/\"}" > ../../push.json
+          echo "$(date -u +%FT%TZ) ok: $URL" > ../../push-status.txt
+      - name: Save the result to the repo
+        run: |
+          git config user.name "jot-helper-bot"; git config user.email "actions@users.noreply.github.com"
+          git add push.json push-status.txt 2>/dev/null || true
+          if ! git diff --cached --quiet; then git commit -m "Reminder helper: $(cut -c1-60 push-status.txt)"; git pull --rebase -q origin main; git push -q origin HEAD:main; fi

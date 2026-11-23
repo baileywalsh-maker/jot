@@ -1,0 +1,12 @@
+# Jot reminder helper. Deployed by .github/workflows/push-helper.yml — don't edit the id by hand.
+name = "jot-push"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "JOT"
+id = "KV_ID_SET_BY_WORKFLOW"
+
+[triggers]
+crons = ["* * * * *"]

@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v38.** The version lives on line 1 of `sw.js` as
+**Current version: v39.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -226,3 +226,23 @@ in Settings → Sync with Muse. Full design + Muse's instructions:
 
 **Jot** — Ledger and Coach sync next, only after Jot sync is proved on
 Bailey's phone. Same pattern, separate private repos.
+
+## v39 (23 Nov 2026) — sweep: useful + behind-the-scenes
+- **Work days per job** (`job.days`, JS day numbers; missing/null = every day). The Hours dot
+  only shows on work days; Hours > Today dims a job on its day off ("Not a work day").
+- **Swipe to snooze**: on a dated, not-done note, a short left swipe (84–190px) moves it a day on
+  (late/today → tomorrow; future → +1 day), with Undo. A long swipe still deletes.
+- **Shopping amounts + aisles**: "eggs x2" / "3x chicken" show a small ×N (display only — the saved
+  text never changes). The Shopping tab groups into aisles (`AISLES` keyword list) unless Shopping has
+  its own subcategories.
+- **Number on the Jot icon** (Settings → Phone reminders): late + due today via `setAppBadge`; asks
+  for notification permission once.
+- **Daily off-phone copy**: with Sync with Muse on, once a day `jot-copy.json` (same shape as
+  jot-backup.json, minus the locked section and any `bank`/payment keys, never the token) goes to the
+  private jot-sync repo. One way only. If nothing is locked, it counts as a backup for the warning.
+- **Reminders helper → Cloudflare Worker** (`_source/push-worker/`). `.github/workflows/push-helper.yml`
+  deploys it once the repo has a `CLOUDFLARE_API_TOKEN` secret: makes the KV store, deploys, makes
+  VAPID keys once (as Worker secrets), then commits `push.json` (helper address) and
+  `push-status.txt` (ok / waiting / failed: reason). Jot reads `push.json` (only *.workers.dev
+  accepted); sw.js never caches it. Helper stores ids + times only. Tests: `helper` suite.
+

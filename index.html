@@ -145,6 +145,8 @@
   .gh .n{font-weight:600; color:var(--text3); font-variant-numeric:tabular-nums;}
 
   .row{position:relative; margin-bottom:8px; border-radius:15px; overflow:hidden;}
+  .txt .qty{display:inline-block; margin-left:7px; padding:1px 7px; border-radius:7px; background:var(--card3); color:var(--text2); font-size:.8em; font-weight:800; vertical-align:1px;}
+  .group.aisle .gh{font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--text3);}
   .reveal{
     position:absolute; inset:0; display:flex; align-items:center; justify-content:space-between;
     padding:0 20px; font-weight:700; font-size:13px; border-radius:15px;
@@ -155,6 +157,9 @@
   .row.go-right .reveal .l{opacity:1;}
   .row.go-left .reveal{background:var(--late); color:#fff;}
   .row.go-left .reveal .r{opacity:1;}
+  .reveal .r .sz{display:none;}
+  .row.go-left.snz .reveal{background:var(--todo);}
+  .row.go-left.snz .reveal .r .sz{display:inline;} .row.go-left.snz .reveal .r .dl{display:none;}
 
   .note{
     position:relative; background:var(--card); border:1px solid var(--line); border-radius:15px;
@@ -754,6 +759,10 @@
   .dock .hdot{display:none; position:absolute; top:9px; right:13px; width:9px; height:9px; border-radius:50%; background:#e0a458; box-shadow:0 0 0 2px var(--card);}
   .dock .hdot.on{display:block;} .dock button.on .hdot{display:none;}
   #hours .todaywork{margin-bottom:16px;}
+  .jb-days{display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px;}
+  .jb-day{height:42px; border-radius:12px; border:1px solid var(--line2); background:none; color:var(--text3); font:inherit; font-weight:800; font-size:15px;}
+  .jb-day.on{background:var(--cream); border-color:var(--cream); color:#17140f;}
+  .tw-row.off{opacity:.6;}
 
   /* lists header */
   .back{background:var(--card); border:1px solid var(--line); border-radius:14px; height:40px;
@@ -1130,6 +1139,7 @@
 
   <label class="lab">Phone reminders</label>
   <div class="card">
+    <div class="li"><div class="grow">Number on the Jot icon<div class="small" id="ib-state">Late and due-today notes, like Messages</div></div><label class="toggle"><input type="checkbox" id="t-ibadge"><span></span></label></div>
     <div class="li"><div class="grow">Notifications<div class="small" id="push-state"></div></div><label class="toggle"><input type="checkbox" id="t-push"><span></span></label></div>
   </div>
   <button class="btn soft" id="push-test" style="display:none;">Send a test notification</button>
@@ -1603,7 +1613,8 @@ const docName = j => isSelf(j) ? 'invoice' : 'timesheet';
 // ---------- today's work: lives on the Hours page (v37) ----------
 // Home is notes only. The Hours button gets a dot while a job with usual
 // hours has nothing logged today; the Week tab opens with one-tap Log it.
-const workWaiting = () => jobs.some(j=> !j.archived && j.start && j.end && !loggedToday(j.id).length);
+function worksOn(j, d){ return !Array.isArray(j.days) || !j.days.length || j.days.indexOf((d || new Date()).getDay()) >= 0; }
+const workWaiting = () => jobs.some(j=> !j.archived && j.start && j.end && worksOn(j) && !loggedToday(j.id).length);
 function paintTodayWork(){
   const box = $('todaywork');
   if(box){ box.innerHTML = ''; box.classList.remove('on'); }
@@ -1620,8 +1631,9 @@ function todayWorkHTML(){
     const um = usual ? shiftMins({start:j.start, end:j.end, brk:j.brk||0}) : 0;
     const sub = done.length
       ? 'Logged '+done.map(s=>tShow(s.start)+'–'+tShow(s.end)).join(', ')+' · '+hmTxt(done.reduce((a,s)=>a+shiftMins(s),0))
+      : !worksOn(j) ? 'Not a work day' + (usual ? ' · usual '+tShow(j.start)+'–'+tShow(j.end) : '')
       : usual ? 'Usual '+tShow(j.start)+'–'+tShow(j.end)+' · '+hmTxt(um)+(Number(j.rate) ? ' · '+money(payFor(um, j.rate)) : '') : 'No usual hours set';
-    return '<div class="tw-row'+(done.length?' done':'')+'"><span class="tw-dot" style="background:'+j.c+'"></span>'+
+    return '<div class="tw-row'+(done.length?' done':'')+(!done.length && !worksOn(j)?' off':'')+'"><span class="tw-dot" style="background:'+j.c+'"></span>'+
       '<button class="tw-g" data-twopen="'+j.id+'"><b>'+esc(j.name)+'</b><span>'+esc(sub)+'</span></button>'+
       (done.length ? '<span class="tw-ok">'+ICON.check+'</span>'
                    : '<button class="tw-go" data-twlog="'+j.id+'">Log it</button>')+'</div>';
@@ -1845,7 +1857,8 @@ function renderJob(body){
       '<div><label class="lab" for="jb-brk">Usual break</label><input class="field" id="jb-brk" type="number" inputmode="numeric" min="0" max="600" placeholder="mins" value="'+(Number(d.brk)||'')+'"></div></div>'+
     '<div class="two"><div><label class="lab" for="jb-start">Usual start</label><input class="field" id="jb-start" type="time" value="'+(d.start||'')+'"></div>'+
       '<div><label class="lab" for="jb-end">Usual finish</label><input class="field" id="jb-end" type="time" value="'+(d.end||'')+'"></div></div>'+
-    '<p class="sub" style="margin:8px 2px 0;">'+(self ? 'The rate goes on your invoice.' : 'The rate is only for your own totals in Jot. It never goes on what you send.')+' Usual hours let you log a normal day with one tap from home.</p>'+
+    '<label class="lab">Days you usually work</label><div class="jb-days">'+[1,2,3,4,5,6,0].map(n=>'<button class="jb-day'+(worksOn(d, {getDay:()=>n}) ? ' on' : '')+'" data-wd="'+n+'" aria-label="'+DAYS[n]+'">'+DAYS[n].slice(0,1)+'</button>').join('')+'</div>'+
+    '<p class="sub" style="margin:8px 2px 0;">'+(self ? 'The rate goes on your invoice.' : 'The rate is only for your own totals in Jot. It never goes on what you send.')+' Usual hours let you log a normal day with one tap in Hours. The Hours dot only shows on your work days.</p>'+
     '<label class="lab">On the '+(self?'invoice':'timesheet')+'</label>'+
     '<label class="lab" for="jb-to" style="margin-top:0;">'+(self?'Bill to':'Employer name on the sheet')+'</label><input class="field" id="jb-to" placeholder="'+(esc(d.name)||'Same as the job name')+'" value="'+esc(d.to||'')+'">'+
     (self ? '<label class="lab" for="jb-addr">Their address</label><textarea class="field" id="jb-addr" style="min-height:64px;">'+esc(d.toAddr||'')+'</textarea>'
@@ -1867,12 +1880,16 @@ function renderJob(body){
     if($('jb-staff')) d.staff = $('jb-staff').value.trim();
     if($('jb-money')) d.showMoney = $('jb-money').checked;
     if($('jb-pay')) d.showPay = $('jb-pay').checked;
+    const on = [...body.querySelectorAll('.jb-day.on')].map(b=>+b.dataset.wd);
+    d.days = on.length === 7 ? null : on;   // all seven = every day (same as never set)
   };
+  body.querySelectorAll('.jb-day').forEach(b=> b.onclick = ()=>{ feel('select'); b.classList.toggle('on'); });
   body.querySelectorAll('[data-kind]').forEach(b=> b.onclick = ()=>{ read(); d.kind = b.dataset.kind; feel('select'); renderJob(body); });
   $('jb-save').onclick = ()=>{
     read();
     if(!d.name){ feel('error'); toast('Give the job a name'); return; }
     if(jobs.some(j=>j.id!==d.id && j.name.toLowerCase() === d.name.toLowerCase())){ feel('error'); toast('You already have a job called that'); return; }
+    if(Array.isArray(d.days) && !d.days.length){ feel('error'); toast('Pick at least one work day'); return; }
     if((d.start && !d.end) || (!d.start && d.end)){ feel('error'); toast('Set both usual start and finish, or neither'); return; }
     if(d.start && d.end && d.start === d.end){ feel('error'); toast('Usual start and finish are the same'); return; }
     if(d.id) jobs = jobs.map(j=> j.id===d.id ? {...d} : j); else jobs.push({...d, id:uid()});
@@ -2061,7 +2078,18 @@ function renderSheetView(body){
 // =====================================================================
 // Relative, so it follows Jot wherever it's hosted. Where nothing answers
 // (e.g. GitHub Pages, plain files only) notifications say they're unavailable.
-const PUSH_API = 'api/push/';
+// Where the reminder helper lives. Since v39 it's a Cloudflare Worker whose
+// address is written to push.json (by .github/workflows/push-helper.yml).
+// Falls back to api/push/ on the same site, as before.
+let PUSH_API = 'api/push/';
+let pushUrlLoaded = null;
+function loadPushUrl(){
+  if(!pushUrlLoaded) pushUrlLoaded = fetch('push.json', {cache:'no-store'})
+    .then(r=> r.ok ? r.json() : null)
+    .then(d=>{ if(d && /^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/i.test(String(d.url||''))) PUSH_API = String(d.url).replace(/\/?$/, '/'); return PUSH_API; })
+    .catch(()=>{ pushUrlLoaded = null; return PUSH_API; });
+  return pushUrlLoaded;
+}
 const K_DEVICE = 'jot:device', K_PUSHSIG = 'jot:pushsig';
 const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>';
 function deviceId(){
@@ -2113,6 +2141,7 @@ function remWrite(list){
 }
 const pushSig = list => list.map(r=> r.id+'@'+r.at).join(',');
 async function pushPost(action, body){
+  await loadPushUrl();
   const r = await fetch(PUSH_API + action, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({device:deviceId(), ...body})});
   if(!r.ok) throw Object.assign(new Error('helper said '+r.status), {status:r.status});
   return r.json();
@@ -2145,6 +2174,7 @@ function b64uBytes(s){
 // Called straight from the tap on the switch: iPhone only asks from a tap.
 async function helperHere(){
   try{
+    await loadPushUrl();
     const r = await fetch(PUSH_API + 'key', {cache:'no-store'});
     const ok = r.ok && /json/.test(r.headers.get('content-type') || '') && !!(await r.json()).key;
     prefs.pushHelper = ok; lsSet(K.prefs, prefs); return ok;
@@ -2159,7 +2189,10 @@ async function enablePush(){
   if(perm !== 'granted'){ feel('error'); toast('Blocked — allow it in iPhone Settings → Notifications → Jot'); return false; }
   try{
     const reg = await navigator.serviceWorker.ready;
+    await loadPushUrl();
     const kr = await fetch(PUSH_API + 'key'); if(!kr.ok) throw 0;
+    const kj = await kr.clone().json().catch(()=>({}));
+    if(!kj.key) throw 0;
     const key = b64uBytes((await kr.json()).key);
     let sub = await reg.pushManager.getSubscription();
     if(sub && sub.options && sub.options.applicationServerKey){
@@ -2607,6 +2640,35 @@ const ICON = {
   spark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>'
 };
 
+// ---------- shopping: amounts and aisles (v39) ----------
+// "eggs x2", "2x eggs", "eggs ×2" show as "eggs" with a small ×2. Display only: the
+// saved text never changes, so search, sync and backups see exactly what was typed.
+function shopSplit(text){
+  const t = String(text||'').trim();
+  let m = t.match(/^(.+?)\s+[x×]\s*(\d{1,3})$/i);
+  if(m) return {name:m[1].trim(), qty:+m[2]};
+  m = t.match(/^(\d{1,3})\s*[x×]\s+(.+)$/i);
+  if(m) return {name:m[2].trim(), qty:+m[1]};
+  return {name:t, qty:0};
+}
+function shopTextHTML(text){
+  const s = shopSplit(text);
+  return esc(s.name) + (s.qty > 1 ? '<span class="qty">×'+s.qty+'</span>' : '');
+}
+// Aisles, in the order you walk a shop. First match wins; anything else is "Other".
+const AISLES = [
+  ['Fruit & veg', /\b(apple|banana|orange|lemon|lime|grape|berr|melon|pear|peach|plum|mango|pineapple|kiwi|avocado|tomato|potato|onion|garlic|carrot|pepper|lettuce|salad|spinach|kale|cucumber|courgette|broccoli|cauliflower|cabbage|mushroom|celery|leek|sweetcorn|corn|bean sprout|ginger|chilli|herb|coriander|parsley|basil|fruit|veg)/i],
+  ['Bakery', /\b(bread|loaf|roll|bagel|wrap|tortilla|pitta|naan|croissant|muffin|crumpet|cake|bun)/i],
+  ['Meat & fish', /\b(chicken|beef|mince|steak|pork|bacon|ham|sausage|lamb|turkey|salmon|tuna steak|fish|prawn|cod|haddock|meat)/i],
+  ['Fridge', /\b(milk|yoghurt|yogurt|cheese|butter|cream|egg|skyr|quark|houmous|hummus|tofu)/i],
+  ['Frozen', /\b(frozen|ice cream|ice|peas|chips|pizza)/i],
+  ['Cupboard', /\b(rice|pasta|noodle|oat|cereal|granola|flour|sugar|salt|oil|vinegar|sauce|ketchup|mayo|mustard|tin|can|beans|lentil|chickpea|soup|stock|spice|honey|jam|peanut butter|nut|seed|cracker|crisp|biscuit|chocolate|protein|coffee|tea)/i],
+  ['Drinks', /\b(water|juice|coke|cola|lemonade|squash|beer|wine|cider|energy drink|drink)/i],
+  ['Household', /\b(toilet|kitchen roll|bin bag|washing|detergent|bleach|cleaner|sponge|foil|cling|battery|bulb|dishwasher|fabric)/i],
+  ['Toiletries', /\b(shampoo|conditioner|soap|shower gel|toothpaste|toothbrush|deodorant|razor|shav|moistur|sun cream|plaster|paracetamol|ibuprofen|tissue)/i],
+];
+function aisleOf(text){ const nm = shopSplit(text).name; for(const [a, re] of AISLES) if(re.test(nm)) return a; return 'Other'; }
+
 function noteRow(n){
   if(n.type === 'question') return questionRow(n);
   const t = TYPES[n.type] || TYPES.idea;
@@ -2626,12 +2688,12 @@ function noteRow(n){
   return '<div class="row'+(arrivedIds.has(n.id)?' arriving':'')+'" data-id="'+n.id+'">'+
     '<div class="reveal"><span class="l">'+
       (n.type==='idea' ? ICON.spark+(isApplied(n)?'Not yet':'Applied') : ICON.check+(n.done?'Undo':(n.repeat?'Done, next':'Done')))+'</span>'+
-    '<span class="r">Delete'+ICON.bin+'</span></div>'+
+    '<span class="r">'+(canSnooze(n) ? '<span class="sz">'+snoozeLabel(n)+' →</span>' : '')+'<span class="dl">Delete'+ICON.bin+'</span></span></div>'+
     '<div class="'+cls+'" style="--tc:'+typeColour(n.type)+'">'+
       (t.tick ? '<button class="tick" data-tick="'+n.id+'" aria-label="Tick">'+ICON.check+'</button>'
               : '<span class="spine" style="background:'+(kindsOf(n).length ? kindColour(kindsOf(n)[0], n.type) : typeColour(n.type))+'"></span>')+
       '<div class="body" data-open="'+n.id+'"><div class="txt">'+
-        (n.pinned?'<span class="pin">&#9679;</span>':'')+esc(n.text)+'</div>'+
+        (n.pinned?'<span class="pin">&#9679;</span>':'')+(n.type === 'shopping' ? shopTextHTML(n.text) : esc(n.text))+'</div>'+
         (meta.length?'<div class="meta">'+meta.join('')+'</div>':'')+
       '</div>'+
     '</div></div>';
@@ -2765,6 +2827,13 @@ function render(){
       h += '<div class="group">'+foldHead('library',typeColour('question'),'Library',lib.length,'search finds answers')+
         (isFolded('library') ? '' : gcard(lib.map(noteRow).join('')))+'</div>';
     }
+  } else if(tab === 'shopping' && !(searching && query) && !kindFilter && !kindsFor('shopping').length && new Set(vis.map(n=>aisleOf(n.text))).size > 1){
+    const order = AISLES.map(a=>a[0]).concat('Other');
+    order.forEach(a=>{
+      const items = sortNotes(vis.filter(n=>aisleOf(n.text) === a));
+      if(!items.length) return;
+      h += '<div class="group aisle"><div class="gh">'+esc(a)+'<span class="n">'+items.filter(n=>!n.done).length+'</span></div>'+gcard(items.map(noteRow).join(''))+'</div>';
+    });
   } else if(tab !== 'all' || (searching && query)){
     h = '<div class="group">'+gcard(sortNotes(vis).map(noteRow).join(''))+'</div>';
   } else {
@@ -2996,8 +3065,9 @@ function paintHome(){
   $('sum-t').innerHTML = upNext();
   const waiting = notes.filter(n=>!n.done && n.due && n.due <= t0).length;
   const b = $('d-badge'); b.textContent = waiting; b.classList.toggle('on', waiting > 0);
+  paintIconBadge(waiting);
 
-  const last = prefs.lastBackup;
+  const last = lastSafeCopy();
   const age = last ? Math.floor((parseYMD(t0) - parseYMD(last)) / 86400000) : null;
   const nag = $('h-backup');
   nag.classList.remove('warn','red');
@@ -4069,8 +4139,9 @@ function attachSwipe(row){
   const n = notes.find(x=>x.id===id);
   const canTick = n && TYPES[n.type] && TYPES[n.type].tick;
   const canApply = n && n.type === 'idea';
+  const snz = n && canSnooze(n);
   let x0=0, y0=0, dx=0, mode=null;
-  const THRESH = 84;
+  const THRESH = 84, FAR = 190;   // dated notes: past 84 = snooze, past 190 = delete
   row.addEventListener('touchstart', e=>{
     const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; mode = null; swiped = false;
   }, {passive:true});
@@ -4090,8 +4161,11 @@ function attachSwipe(row){
     card.style.transform = 'translateX('+eased+'px)';
     row.classList.toggle('go-right', dx > 0);
     row.classList.toggle('go-left', dx < 0);
+    row.classList.toggle('snz', snz && dx < 0 && dx > -FAR);
     const past = Math.abs(dx) > THRESH;
     if(past !== row._past){ row._past = past; if(past) buzz(); }
+    const far = snz && dx < -FAR;
+    if(far !== row._far){ row._far = far; if(far) buzz(); }
   }, {passive:false});
   row.addEventListener('touchend', ()=>{
     if(mode !== 'h') return;
@@ -4100,6 +4174,9 @@ function attachSwipe(row){
     if(dx > THRESH && (canTick || canApply)){
       card.style.transform = 'translateX(0)';
       setTimeout(()=>{ canApply ? toggleApplied(id) : toggleTick(id); }, 80);
+    } else if(snz && dx < -THRESH && dx > -FAR){
+      card.style.transform = 'translateX(0)';
+      setTimeout(()=>{ row.classList.remove('go-left','snz'); snoozeNote(id); }, 120);
     } else if(dx < -THRESH){
       card.style.transform = 'translateX(-110%)';
       row.classList.add('leaving');
@@ -4108,8 +4185,18 @@ function attachSwipe(row){
       card.style.transform = 'translateX(0)';
       setTimeout(()=>row.classList.remove('go-right','go-left'), 300);
     }
-    row._past = false;
+    row._past = false; row._far = false;
   });
+}
+// Swipe to snooze: dated, not-done notes move one day on (late or today -> tomorrow).
+function canSnooze(n){ return !!(n && n.due && !n.done && TYPES[n.type] && TYPES[n.type].dated); }
+function snoozeTo(n){ const t0 = today(); return ymd(addDays(parseYMD(n.due > t0 ? n.due : t0), 1)); }
+function snoozeLabel(n){ return n.due > today() ? '+1 day' : 'Tomorrow'; }
+function snoozeNote(id){
+  const n = notes.find(x=>x.id===id); if(!n || !canSnooze(n)) return;
+  const was = n.due; n.due = snoozeTo(n);
+  lsSet(K.notes, notes); feel('select'); render();
+  toast('Moved: '+dueLabel(n).txt, 'Undo', ()=>{ const m = notes.find(x=>x.id===id); if(!m) return; m.due = was; lsSet(K.notes, notes); feel('tap'); render(); });
 }
 
 // =====================================================================
@@ -4494,21 +4581,42 @@ function paintMore(){
     '<div class="stat"><span>Done</span><b>'+notes.filter(n=>n.done).length+'</b></div>';
   $('t-sound').checked = !!prefs.sound;
   $('t-haptic').checked = !!prefs.haptic;
+  $('t-ibadge').checked = !!prefs.iconBadge;
   $('t-shortcut').checked = !!prefs.shortcut;
   paintPush(); paintSync();
-  if(prefs.pushHelper === undefined) helperHere().then(r=>{ if(r !== null && $('more').classList.contains('on')) paintPush(); });
+  if(prefs.pushHelper !== true) helperHere().then(r=>{ if(r !== null && $('more').classList.contains('on')) paintPush(); });
   $('sc-state').textContent = prefs.shortcut
     ? 'Using your Jot Reminder shortcut'
     : 'Off — reminders go to your Calendar, which works with no setup';
   paintCats();
-  const el = $('bk-note'); const last = prefs.lastBackup;
+  const el = $('bk-note'); const last = lastSafeCopy();
   const d = last ? Math.floor((parseYMD(today()) - parseYMD(last))/86400000) : null;
   const col = (!last || d >= 14) ? 'var(--late)' : d >= 7 ? 'var(--idea)' : 'var(--ok)';
   const txt = !last ? 'Never backed up' : d === 0 ? 'Backed up today' : d === 1 ? 'Backed up yesterday' : 'Last backup '+d+' days ago';
-  el.innerHTML = '<span class="bkstate" style="color:'+col+'"><span class="d" style="background:'+col+'"></span>'+txt+'</span>';
+  const viaCopy = last && last === prefs.lastCopy && last !== prefs.lastBackup;
+  el.innerHTML = '<span class="bkstate" style="color:'+col+'"><span class="d" style="background:'+col+'"></span>'+txt+(viaCopy ? ' (off-phone copy)' : '')+'</span>'+
+    (prefs.syncEnabled ? '<div class="small" style="margin-top:4px;">With sync on, Jot also keeps a daily off-phone copy of everything except the locked section and bank details.</div>' : '');
 }
 $('b-more').onclick = ()=>{ feel('tap'); paintMore(); openSheet('more'); };
 $('t-sound').onchange = e=>{ prefs.sound = e.target.checked; lsSet(K.prefs,prefs); if(prefs.sound) sfx('select'); };
+// Red number on the home-screen icon (iOS 16.4+, needs notifications allowed once)
+function paintIconBadge(n){
+  try{
+    if(!('setAppBadge' in navigator)) return;
+    if(!prefs.iconBadge || !n) navigator.clearAppBadge().catch(()=>{});
+    else navigator.setAppBadge(n).catch(()=>{});
+  }catch(e){}
+}
+$('t-ibadge').onchange = async e=>{
+  const on = e.target.checked;
+  if(on){
+    if(!('setAppBadge' in navigator)){ e.target.checked = false; feel('error'); toast('Open Jot from its home-screen icon to use this'); return; }
+    try{ if(window.Notification && Notification.permission !== 'granted'){ const r = await Notification.requestPermission(); if(r !== 'granted'){ e.target.checked = false; feel('error'); toast('Allow notifications for Jot to show the number'); return; } } }catch(err){}
+  }
+  prefs.iconBadge = on; lsSet(K.prefs, prefs); feel('select');
+  const t0 = today(); paintIconBadge(notes.filter(n=>!n.done && n.due && n.due <= t0).length);
+  toast(on ? 'Number on — shows late and due today' : 'Number off');
+};
 $('t-haptic').onchange = e=>{ prefs.haptic = e.target.checked; lsSet(K.prefs,prefs); if(prefs.haptic) buzz(); };
 $('t-push').onchange = async e=>{
   const want = e.target.checked;
@@ -4860,6 +4968,51 @@ function paintSync(){
 }
 // The main sync. Quiet when automatic (opening the app, leaving it);
 // chatty when you tap Sync now. Returns a small result for tests.
+// ---------- off-phone copy (v39) ----------
+// While Sync with Muse is on, once a day Jot also saves a full copy (notes, hours,
+// jobs, shifts, sent sheets, settings) to jot-copy.json in the same private repo.
+// One way only: Jot never reads it back by itself, and Muse doesn't edit it.
+// Never in it: the locked section, the sync token, and bank / payment details.
+// It's the same shape as jot-backup.json, so Restore can read it if ever needed.
+const COPY_API = 'https://api.github.com/repos/' + SYNC_OWNER + '/' + SYNC_REPO + '/contents/jot-copy.json';
+function copyText(){
+  const b = JSON.parse(backupText());
+  delete b.vault;
+  const strip = o=>{ if(o && typeof o === 'object'){ for(const k of Object.keys(o)){ if(/^(bank|payDetails|payment)$/i.test(k)) delete o[k]; else strip(o[k]); } } };
+  strip(b);
+  b.copy = 'jot-copy: no locked section, no payment details';
+  return JSON.stringify(b);
+}
+let copyBusy = false;
+async function cloudCopy(force){
+  if(copyBusy || !prefs.syncEnabled) return false;
+  if(!force && prefs.lastCopy === today()) return false;
+  const token = syncToken(); if(!token) return false;
+  copyBusy = true;
+  try{
+    const h = {'Authorization':'Bearer ' + token, 'Accept':'application/vnd.github+json'};
+    let sha = null;
+    const g = await fetch(COPY_API, {headers:h, cache:'no-store'});
+    if(g.ok){ const d = await g.json(); sha = d.sha || null; }
+    else if(g.status !== 404) return false;
+    const body = {message:'Jot daily copy ' + today(), content:btoa(unescape(encodeURIComponent(copyText())))};
+    if(sha) body.sha = sha;
+    const r = await fetch(COPY_API, {method:'PUT', headers:{...h, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if(!r.ok) return false;
+    prefs.lastCopy = today(); lsSet(K.prefs, prefs);
+    if($('more') && $('more').classList.contains('on')) paintMore();
+    render();
+    return true;
+  }catch(e){ return false; }
+  finally{ copyBusy = false; }
+}
+// Newest safe copy: a Files backup, or (if nothing is locked) today's off-phone copy.
+function lastSafeCopy(){
+  const a = prefs.lastBackup || null;
+  const locked = (()=>{ try{ const v = vaultMeta(); return !!(v && (Array.isArray(v.items) ? v.items.length : v.data)); }catch(e){ return true; } })();
+  const b = (!locked && prefs.syncEnabled) ? (prefs.lastCopy || null) : null;
+  return !a ? b : !b ? a : (a > b ? a : b);
+}
 async function syncNow(opts){
   opts = opts || {};
   if(syncBusy) return {ok:false, reason:'busy'};
@@ -4890,6 +5043,7 @@ async function syncNow(opts){
       const ns = {version:local.version, sha:sha, snapshot:syncSnapOf(local), lastSync:new Date().toISOString(), lastError:null, conflicts:[]};
       syncSaveState(ns); paintSync(); render();
       if(!opts.quiet){ feel('done'); toast('Synced — ' + local.notes.length + ' notes now shared with Muse'); }
+      setTimeout(()=>cloudCopy(), 1500);
       return {ok:true, pushed:local.notes.length, pulled:0, conflicts:[]};
     }
     const remote = fetched.pack;
@@ -4900,6 +5054,7 @@ async function syncNow(opts){
     if(!localChanged && !remoteChanged){
       st.lastSync = new Date().toISOString(); st.lastError = null; syncSaveState(st); paintSync();
       if(!opts.quiet) toast('Already up to date');
+      setTimeout(()=>cloudCopy(), 1500);
       return {ok:true, pushed:0, pulled:0, conflicts:[]};
     }
     let merged = syncMerge(local, remote, st.snapshot);
@@ -5085,7 +5240,7 @@ async function maybeSundayBackup(){
   if(notes.length < 5) return;                     // nothing worth nagging about yet
   const ws = weekStartYMD(new Date());
   if(prefs.bkAsked === ws) return;                 // already asked this week
-  if(prefs.lastBackup && prefs.lastBackup >= ws) return;   // already backed up this week
+  if(lastSafeCopy() && lastSafeCopy() >= ws) return;   // already backed up (or copied) this week
   prefs.bkAsked = ws; lsSet(K.prefs, prefs);       // ask once, whatever the answer
   const n = notes.length;
   const last = prefs.lastBackup

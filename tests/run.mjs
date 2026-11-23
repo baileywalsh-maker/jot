@@ -852,6 +852,13 @@ const SUITES = {
       const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
       await pg.route('**/*', r => {
         const u = new URL(r.request().url());
+        if (u.hostname === 'api.github.com' && /jot-copy\.json$/.test(u.pathname)) {
+          const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, accept', 'access-control-allow-methods': 'GET,PUT' };
+          if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H, body: '' });
+          if (r.request().method() === 'GET') return gh.copy ? r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ sha: 'c1', content: '' }) }) : r.fulfill({ status: 404, headers: H, contentType: 'application/json', body: '{}' });
+          const body = JSON.parse(r.request().postData()); gh.copy = unb64(body.content); gh.copyAuth = r.request().headers().authorization;
+          return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'c2' } }) });
+        }
         if (u.hostname === 'api.github.com') {
           if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, accept' }, body: '' });
           if (gh.failAuth) return r.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"message":"Bad credentials"}' });
@@ -965,12 +972,115 @@ const SUITES = {
     ok(o.errs.length === 0, 'No JS errors after a failed sync ' + o.errs.join(' | '));
     await o.ctx.close();
 
+    // Daily off-phone copy: everything but the locked section and bank details.
+    o = await openSync({ notes: [local1], prefs: { lastBackup: dayOff(-20), syncEnabled: true, me: { name: 'Bailey', bank: '12-34-56 12345678' } }, remote: remotePack });
+    await o.q(() => { jobs = [{ id: 'j1', name: 'Hotel', kind: 'employed', rate: 13, c: '#e0a458', start: '17:00', end: '22:00', brk: 0 }]; shifts = [{ id: 's1', job: 'j1', date: '2026-11-20', start: '17:00', end: '22:00', brk: 0, sent: null }]; saveHours();
+      localStorage.setItem('jot:vault', JSON.stringify({ salt: 'x', iters: 1, check: 'y', items: [{ id: 'v1', iv: 'a', ct: 'b' }] })); });
+    gh.copy = null;
+    const cp = await o.q(() => cloudCopy(true));
+    ok(cp === true && gh.copy && gh.copy.__jot === 5 && gh.copy.jobs.length === 1 && gh.copy.shifts.length === 1 && gh.copy.notes.length === 1, 'Off-phone copy holds notes, jobs and shifts');
+    ok(gh.copy && !gh.copy.vault && JSON.stringify(gh.copy).indexOf('12345678') < 0 && JSON.stringify(gh.copy).indexOf('test-token') < 0, 'Copy never holds the locked section, bank details or the token');
+    ok(gh.copyAuth === 'Bearer test-token', 'Copy goes to the private repo with the sync token');
+    ok(await o.q(t => prefs.lastCopy === t, today), 'Copy date is remembered');
+    ok(await o.q(() => cloudCopy()) === false, 'Only one copy a day');
+    ok(await o.q(() => lastSafeCopy() === prefs.lastBackup), 'With something locked, only a Files backup counts as backed up');
+    await o.q(() => { localStorage.removeItem('jot:vault'); render(); });
+    ok(await o.q(t => lastSafeCopy() === t && !document.getElementById('h-backup').classList.contains('on'), today), 'Nothing locked: today\'s copy counts, backup warning goes');
+    await o.ctx.close();
+
     // The token is never in a backup file.
     o = await openSync({ notes: [local1], prefs: { lastBackup: today, syncEnabled: true }, remote: remotePack });
     ok(await o.q(() => backupText().indexOf('test-token') < 0), 'Backup file never contains the token');
     ok(await o.q(() => backupText().indexOf('jot:sync-token') < 0), 'Backup file never mentions the token key');
     await o.ctx.close();
   }
+};
+
+SUITES.extras = async function () {   // v39: work days, snooze, shopping, icon number, helper address
+  let o = await open({ kinds: KINDS, prefs: { lastBackup: today },
+    init: () => { window.__badge = []; navigator.setAppBadge = n => { window.__badge.push(n); return Promise.resolve(); }; navigator.clearAppBadge = () => { window.__badge.push(0); return Promise.resolve(); }; },
+    notes: [{ id: 't1', text: 'Pay council tax', type: 'todo', done: false, ts: 1, due: dayOff(-2) }, { id: 't2', text: 'Book MOT', type: 'todo', done: false, ts: 2, due: dayOff(3) },
+      { id: 't3', text: 'Fix drain', type: 'todo', done: false, ts: 3 }, { id: 's1', text: 'eggs x2', type: 'shopping', done: false, ts: 4 },
+      { id: 's2', text: '3x Chicken thighs', type: 'shopping', done: false, ts: 5 }, { id: 's3', text: 'Bin bags', type: 'shopping', done: false, ts: 6 }, { id: 's4', text: 'Bananas', type: 'shopping', done: false, ts: 7 }] });
+  const { q } = o;
+  // work days
+  ok(await q(() => { const j = { days: [1, 2, 3, 4, 5] }; return worksOn(j, new Date(2026, 10, 23)) && !worksOn(j, new Date(2026, 10, 22)) && worksOn({}, new Date(2026, 10, 22)); }), 'Work days: Mon–Fri job works Monday, not Sunday; no days set = every day');
+  ok(await q(() => { const wd = new Date().getDay(); jobs = [{ id: 'j1', name: 'A', c: '#7fb4e0', kind: 'employed', rate: 10, start: '09:00', end: '13:00', brk: 0, days: [(wd + 1) % 7] }]; shifts = []; return !workWaiting(); }), 'Hours dot stays off on a day you don\'t work');
+  ok(await q(() => { jobs[0].days = null; return workWaiting(); }), '...and shows on a work day');
+  await q(() => { jobs = []; shifts = []; });
+  // snooze
+  ok(await q(() => canSnooze(notes.find(n => n.id === 't1')) && !canSnooze(notes.find(n => n.id === 't3')) && !canSnooze(notes.find(n => n.id === 's1'))), 'Snooze only for dated notes');
+  await q(() => snoozeNote('t1')); await o.pg.waitForTimeout(150);
+  ok(await q(t => notes.find(n => n.id === 't1').due === t, dayOff(1)), 'Snoozing a late note moves it to tomorrow');
+  await q(() => document.getElementById('toast-b').click()); await o.pg.waitForTimeout(150);
+  ok(await q(t => notes.find(n => n.id === 't1').due === t, dayOff(-2)), 'Undo puts it back');
+  await q(() => snoozeNote('t2'));
+  ok(await q(t => notes.find(n => n.id === 't2').due === t, dayOff(4)), 'Snoozing a future note moves it one day on');
+  ok((await o.saved()).find(n => n.id === 't2').due === dayOff(4), 'Snooze is saved');
+  // shopping amounts + aisles
+  ok(await q(() => { const a = shopSplit('eggs x2'), b = shopSplit('3x Chicken thighs'), c = shopSplit('Bin bags'), d = shopSplit('Box 2'), e = shopSplit('Milk × 4'); return e.qty === 4 && a.name === 'eggs' && a.qty === 2 && b.name === 'Chicken thighs' && b.qty === 3 && c.qty === 0 && d.qty === 0; }), 'Amounts read from "eggs x2" and "3x chicken"');
+  await q(() => showLists('shopping')); await o.pg.waitForTimeout(300);
+  ok(await q(() => [...document.querySelectorAll('#list .group.aisle .gh')].map(e => e.firstChild.textContent).join('|') === 'Fruit & veg|Meat & fish|Fridge|Household'), 'Shopping groups into aisles in shop order');
+  ok(await q(() => { const t = document.querySelector('[data-id="s1"] .txt'); return t.textContent === 'eggs×2' && !!t.querySelector('.qty'); }), 'Amount shows as a small ×2');
+  ok((await o.saved()).find(n => n.id === 's1').text === 'eggs x2', 'Saved text is untouched');
+  await q(() => { kindMap.shopping = ['Tesco', 'Lidl']; render(); });
+  ok(await q(() => !document.querySelector('#list .group.aisle')), 'If Shopping has its own subcategories, no aisles');
+  await q(() => { kindMap.shopping = []; showHome(); });
+  // icon number
+  await q(() => { window.__badge = []; prefs.iconBadge = true; render(); });
+  ok(await q(() => window.__badge.slice(-1)[0] === 1), 'Icon number = late + due today (1)');
+  await q(() => { prefs.iconBadge = false; render(); });
+  ok(await q(() => window.__badge.slice(-1)[0] === 0), 'Switching it off clears the icon number');
+  ok(o.errs.length === 0, 'No JS errors ' + o.errs.join(' | '));
+  await o.ctx.close();
+  // helper address from push.json
+  for (const [body, want, label] of [['{"url":"https://jot-push.bailey.workers.dev"}', 'https://jot-push.bailey.workers.dev/', 'Helper address read from push.json'], ['{"url":"https://evil.example.com/"}', 'api/push/', 'A non-Cloudflare address in push.json is ignored']]) {
+    const c = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' }); const pg = await c.newPage();
+    const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+    await pg.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== 'localhost') return r.abort(); if (u.pathname === '/') return r.fulfill({ body: html, contentType: 'text/html' }); if (u.pathname === '/push.json') return r.fulfill({ body, contentType: 'application/json' }); const f = path.join(APP, u.pathname); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: '' }); });
+    await pg.goto('http://localhost/'); await pg.waitForTimeout(300);
+    ok(await pg.evaluate(() => loadPushUrl()) === want, label);
+    await c.close();
+  }
+};
+
+// The reminder helper (Cloudflare Worker), run here with a fake store and a fake push service.
+SUITES.helper = async function () {
+  const wp = path.join(ROOT, '_source', 'push-worker', 'worker.js');
+  if (!fs.existsSync(wp)) { console.log('  (skipped: no helper in this folder)'); return; }
+  const crypto = await import('node:crypto');
+  const W = await import(wp);
+  const b64u = b => Buffer.from(b).toString('base64url');
+  const ua = crypto.createECDH('prime256v1'); ua.generateKeys(); const auth = crypto.randomBytes(16);
+  const sub = { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: b64u(ua.getPublicKey()), auth: b64u(auth) } };
+  // decrypt as the phone would (RFC 8291), independently of the helper's own code
+  const hk = (salt, ikm, info, n) => Buffer.from(crypto.hkdfSync('sha256', ikm, salt, info, n));
+  const dec = body => { const salt = body.subarray(0, 16), idl = body[20], as = body.subarray(21, 21 + idl), ct = body.subarray(21 + idl);
+    const shared = ua.computeSecret(as); const ikm = hk(auth, shared, Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), as]), 32);
+    const cek = hk(salt, ikm, Buffer.from('Content-Encoding: aes128gcm\0'), 16), nonce = hk(salt, ikm, Buffer.from('Content-Encoding: nonce\0'), 12);
+    const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16)); const pt = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+    return pt.subarray(0, pt.lastIndexOf(2)).toString(); };
+  ok(dec(Buffer.from(await W.encryptPayload(sub, '{"id":"n42"}'))) === '{"id":"n42"}', 'Push message decrypts on the phone side (only the note id inside)');
+  const k = await crypto.webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const env = { VAPID_PUBLIC: b64u(Buffer.from(await crypto.webcrypto.subtle.exportKey('raw', k.publicKey))), VAPID_JWK: JSON.stringify(await crypto.webcrypto.subtle.exportKey('jwk', k.privateKey)) };
+  const h = await W.vapidAuth(env, sub.endpoint); const t = h.match(/t=([^,]+)/)[1].split('.');
+  ok(await crypto.webcrypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k.publicKey, Buffer.from(t[2], 'base64url'), Buffer.from(t[0] + '.' + t[1])) && JSON.parse(Buffer.from(t[1], 'base64url')).aud === 'https://web.push.apple.com', 'Helper signs in to Apple\'s push service correctly');
+  const kv = { v: null, async get() { return this.v ? JSON.parse(this.v) : null; }, async put(_, v) { this.v = v; } };
+  const E = { ...env, JOT: kv }; const sent = []; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { sent.push(url); return { status: 201 }; };
+  const call = (p, b, m = 'POST', origin = 'https://baileywalsh-maker.github.io') => W.default.fetch(new Request('https://jot-push.x.workers.dev/' + p, { method: m, headers: { origin, 'content-type': 'application/json' }, body: m === 'POST' ? JSON.stringify(b) : undefined }), E);
+  const dev = 'b'.repeat(32), now = Date.now();
+  try {
+    ok((await (await call('key', null, 'GET')).json()).key === env.VAPID_PUBLIC, 'Helper hands out its public key');
+    ok((await call('subscribe', { device: dev, subscription: sub, reminders: [{ id: 'n1', at: now - 1000 }, { id: 'n2', at: now + 3600e3 }, { id: 'n3', at: now - 3600e3 }] })).status === 200, 'Phone can sign up');
+    ok(JSON.stringify(JSON.parse(kv.v)).indexOf('text') < 0, 'Helper stores ids and times only, never words');
+    await W._tick(E, now); ok(sent.length === 1, 'Due reminder buzzes; later ones wait; an hour-old one is skipped');
+    await W._tick(E, now + 30000); ok(sent.length === 1, 'No double buzz');
+    await call('sync', { device: dev, reminders: [{ id: 'n1', at: now + 120000 }] }); await W._tick(E, now + 130000); ok(sent.length === 2, 'A moved reminder buzzes again at its new time');
+    ok((await call('sync', { device: dev, reminders: [] }, 'POST', 'https://evil.example.com')).status === 403, 'Other websites are turned away');
+    globalThis.fetch = async () => ({ status: 410 }); await call('sync', { device: dev, reminders: [{ id: 'n9', at: now + 140000 }] }); await W._tick(E, now + 150000);
+    ok(!JSON.parse(kv.v).devices[dev], 'A phone that turned notifications off is forgotten');
+  } finally { globalThis.fetch = realFetch; }
 };
 
 for (const [name, fn] of Object.entries(SUITES)) {

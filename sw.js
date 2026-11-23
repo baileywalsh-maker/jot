@@ -1,4 +1,4 @@
-const CACHE = 'jot-v38';
+const CACHE = 'jot-v39';
 const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'];
 self.addEventListener('install', e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
@@ -12,6 +12,7 @@ self.addEventListener('fetch', e=>{
   const req = e.request;
   if(req.method !== 'GET') return;
   if(!req.url.startsWith(self.location.origin)) return;
+  if(/\/push\.json(\?|$)/.test(req.url)) return;   // the reminder helper's address: always fresh
   // The page itself: network first, so a new version shows the first time you
   // open it after deploying. Falls back to the saved copy when offline.
   if(req.mode === 'navigate' || req.destination === 'document'){

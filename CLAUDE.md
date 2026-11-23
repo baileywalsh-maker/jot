@@ -33,3 +33,10 @@ Read this first in any chat about Jot. The full handover is imported below.
 - Old ideas get replaced on the page, not kept. Decisions go in the handover instead.
 
 @_source/JOT_handover.md
+
+## Reminder helper (v39)
+- Lives on Cloudflare (Bailey's free account), code in `_source/push-worker/`, deployed by the
+  `Reminder helper` GitHub workflow. Claude can't reach Cloudflare or the Actions API from its
+  sandbox: check `push-status.txt` / `push.json` in the repo to see how the last deploy went.
+  To re-run it, change `push-retry.txt` and push.
+
