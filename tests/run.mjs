@@ -1100,8 +1100,12 @@ SUITES.look = async function () {   // v40: morning page, Sunday review, shop do
   await q(() => { showHome(); }); await pg.waitForTimeout(300);
   await q(() => document.querySelector('#home [data-home="shopping"]').click()); await pg.waitForTimeout(700);
   ok(await q(() => document.body.classList.contains('in-lists') && tab === 'shopping'), 'Tapping a category still opens its list (with the grow animation where the phone supports it)');
+  ok(await q(() => !document.startViewTransition || getComputedStyle(document.querySelector('.lists')).animationName === 'none'), 'After the grow animation the page doesn\'t replay its slide-in (no shake)');
   await q(() => document.getElementById('b-back').click()); await pg.waitForTimeout(700);
   ok(await q(() => !document.body.classList.contains('in-lists')), 'Back returns home');
+  ok(await q(() => !document.startViewTransition || getComputedStyle(document.querySelector('.home')).animationName === 'none'), 'Back home: no replayed fade either');
+  await q(() => document.getElementById('d-lists').click()); await pg.waitForTimeout(100);
+  ok(await q(() => !document.body.classList.contains('vt') && getComputedStyle(document.querySelector('.lists')).animationName !== 'none'), 'Ordinary page changes keep their normal slide-in');
   ok(o.errs.length === 0, 'No JS errors ' + o.errs.join(' | '));
   await o.ctx.close();
 };

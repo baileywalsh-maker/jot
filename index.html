@@ -4130,6 +4130,7 @@ function openExport(scope){
 // Moving between the two screens
 // ------------------------------------------------------------------
 function showLists(t){
+  plainNav();
   if(t) tab = t;
   searching = false; query = '';
   document.body.classList.add('in-lists');
@@ -4140,7 +4141,7 @@ function showLists(t){
 function showHome(){
   const back = heroType && document.body.classList.contains('in-lists') ? heroType : null;
   heroType = null;
-  const go = ()=>{ document.body.classList.remove('in-lists'); render(); window.scrollTo(0, 0); };
+  const go = ()=>{ plainNav(); document.body.classList.remove('in-lists'); render(); window.scrollTo(0, 0); };
   if(back) morph(go, document.querySelector('#lists .top'), ()=> document.querySelector('#home [data-home="'+back+'"]'));
   else go();
 }
@@ -5433,18 +5434,21 @@ function showReview(){
 }
 
 // Smooth moves: the tapped category button grows into its list, and shrinks back.
-let heroType = null;
+let heroType = null, morphing = false;
+// The slide-in for Lists must stay off after a grow animation: switching it back on as the
+// animation ends made the page replay its slide-in, which looked like a shake (v41).
+function plainNav(){ if(!morphing) document.body.classList.remove('vt'); }
 function morph(change, fromEl, toEl){
   if(!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || !fromEl){ change(); return; }
   document.body.classList.add('vt');
   fromEl.style.viewTransitionName = 'hero';
   const vt = document.startViewTransition(()=>{
     fromEl.style.viewTransitionName = '';
-    change();
+    morphing = true; try{ change(); } finally{ morphing = false; }
     const t = typeof toEl === 'function' ? toEl() : toEl;
     if(t) t.style.viewTransitionName = 'hero';
   });
-  vt.finished.finally(()=>{ document.body.classList.remove('vt'); document.querySelectorAll('[style*="view-transition-name"]').forEach(e=> e.style.viewTransitionName = ''); });
+  vt.finished.finally(()=>{ document.querySelectorAll('[style*="view-transition-name"]').forEach(e=> e.style.viewTransitionName = ''); });
 }
 
 async function maybeSundayBackup(){

@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v40.** The version lives on line 1 of `sw.js` as
+**Current version: v41.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -257,4 +257,4 @@ Bailey's phone. Same pattern, separate private repos.
 - **Light mode**: Settings → Look → Dark / Light / Match phone (`prefs.theme`, `applyTheme`, `:root[data-theme=light]`).
 - **Smooth moves**: category button grows into its list and back (View Transitions, `morph`; plain switch where unsupported).
 - Tests set `morning:false, review:false` by default; the `look` suite turns them on.
-
+- v41: fixed a shake after the grow animation — the Lists slide-in / home fade replayed when `body.vt` was removed at the end. `vt` now stays on until the next ordinary page change (`plainNav`).
