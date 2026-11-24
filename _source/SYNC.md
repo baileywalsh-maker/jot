@@ -1,4 +1,7 @@
-# Jot sync with Muse — v35
+# Jot sync with Muse — kept current to v41 (24 Nov 2026)
+
+> **Rule:** every Jot change that touches data, fields or features is written up here in the
+> same commit, so Muse can always work the app fully. See "What changed (for Muse)" at the end.
 
 ## The shape of it
 
@@ -29,7 +32,8 @@ rules are the whole privacy story — read them before touching sync.
   "notes": [ { "id": "...", "text": "...", "type": "todo", "done": false,
                "ts": 1730000000000, "upd": 1730000001000, "kinds": ["Errand"],
                "due": null, "dueTime": null, "repeat": null, "remind": null,
-               "notes": "", "pinned": false, "answer": "", "answeredAt": null } ],
+               "notes": "", "pinned": false, "answer": "", "answeredAt": null,
+               "doneAt": null, "applied": null } ],
   "kinds": { "todo": ["Errand", "Home"], "idea": ["COACH", "Ledger"] },
   "tags": ["COACH", "Ledger"],
   "again": { "oat milk": { "n": 3, "t": 1730000000000, "label": "Oat milk" } },
@@ -37,11 +41,35 @@ rules are the whole privacy story — read them before touching sync.
 }
 ```
 
-What syncs: notes, subcategories (`kinds`), tags, "buy again" (`again`), and
-custom-category definitions (`custom`). What NEVER syncs: the locked section
-(`jot:vault` — scrambled on the phone and never leaves it), hours, jobs,
-shifts, sheets/invoices. The phone's sync code does not send them and Muse
-must never add them to the file.
+What syncs (two-way): notes, subcategories (`kinds`), tags, "buy again" (`again`),
+and custom-category definitions (`custom`). What NEVER goes in `jot-sync.json`:
+the locked section (`jot:vault` — scrambled on the phone and never leaves it),
+hours, jobs, shifts, sheets/invoices. Muse must never add them to this file.
+
+**Note fields, in full** (Muse keeps any field it doesn't recognise exactly as it is):
+
+| Field | Meaning |
+|---|---|
+| `id` | unique, never reused |
+| `text` | the note. Shopping amounts are written in the text: `eggs x2`, `3x chicken` (Jot shows ×2 as a small badge; the text itself is never changed) |
+| `type` | `shopping` `todo` `remember` `idea` `question`, or a custom category id from `custom.customTypes` |
+| `done` | ticked (Shopping, To-do, Remember, custom). Ideas use `applied`, questions use `answer` |
+| `doneAt` | ms timestamp when ticked (v40, used by the Sunday review). Set it when ticking, delete/null it when unticking |
+| `ts` / `upd` | created / last changed (ms). Always set `upd` to now on any change |
+| `kinds` | subcategories, e.g. `["Errand"]`. Required if the category has subcategories |
+| `due` | `YYYY-MM-DD` (local date, never from `toISOString`) or null |
+| `dueTime` | `HH:MM` or null |
+| `repeat` | `day` `week` `fortnight` `month` `year` or null |
+| `remind` | minutes before the due time to buzz the phone (`0` = at the time); null = no buzz. Needs `due`. Since v39 these buzzes really arrive (Cloudflare helper) |
+| `pinned`, `notes` | pin to top; extra notes text |
+| `applied` | ideas: ms when applied, else null |
+| `answer`, `answeredAt` | questions |
+
+**Read-only daily copy (v39): `jot-copy.json`** in the same private repo. With sync on, the
+phone writes it once a day: same shape as `jot-backup.json` (`__jot: 5`, notes, kinds, prefs,
+`jobs`, `shifts`, `sheets`, …) but never the locked section, bank/payment details or the token.
+Muse may **read** it to answer questions about hours, jobs, shifts and sent timesheets.
+Muse must **never write** it — the phone overwrites it daily and never reads it back.
 
 ## The token (phone side)
 
@@ -120,9 +148,10 @@ must never add them to the file.
 
 ## Limits (say these plainly, don't paper over them)
 
-- Sync is **notes only**. Hours, invoices, locked notes and the "buy
-  again" counts beyond what is in the file are not synced. Ledger and
-  Coach are separate apps with no sync yet.
+- Two-way sync is **notes only**. Hours, jobs, shifts and timesheets are
+  readable (once a day, up to a day old) in `jot-copy.json`, but Muse can't
+  change them — logging a shift has to be done on the phone. Locked notes
+  never leave the phone.
 - The phone does **not** poll while open. A note Muse adds shows up when
   Jot is next opened, or after a manual Sync now — not live while Bailey
   stares at the app.
@@ -143,3 +172,18 @@ must never add them to the file.
 phone note pushed, delete propagates, merge rules, both-ways conflict
 keeps newer + is reported, bad token fails cleanly, token never in backup.
 Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
+
+## What changed (for Muse) — newest first
+
+- **v41 (24 Nov):** smoother page animation. No data change.
+- **v40 (23 Nov):** notes get `doneAt` when ticked (set it when Muse ticks, remove when unticking).
+  New phone-only screens: Morning page (first open each day), Sunday review (weekly), light mode
+  (`prefs.theme`), Shop done card. Prefs like these stay on the phone, not in the sync file.
+- **v39 (23 Nov):** reminders work again: a note with `due` + `remind` buzzes the phone at
+  `due`/`dueTime` minus `remind` minutes, once the phone has synced it. Shopping amounts are
+  written as `eggs x2` / `3x eggs` in `text`; the Shopping list groups by aisle automatically.
+  Swipe-to-snooze on the phone just moves `due` (Muse can do the same: change `due`, set `upd`).
+  Jobs can have work days (`job.days`, phone/backup only). Daily read-only `jot-copy.json` added.
+- **v37–v38 (21 Nov):** work moved off home into Hours (a full screen). No sync change.
+- **v36 (20 Nov):** Hours page tabs. No sync change.
+

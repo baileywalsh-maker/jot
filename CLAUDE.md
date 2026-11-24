@@ -2,6 +2,12 @@
 
 Read this first in any chat about Jot. The full handover is imported below.
 
+## Keep Muse in step (Bailey's project rule, 24 Nov 2026)
+- Every change to Jot that touches data, note fields or features gets written up in
+  `_source/SYNC.md` in the **same commit**: update the field table if a field changes, and add a
+  line to "What changed (for Muse)". That file is how Muse knows how to work the app.
+- Claude can't open the private `jot-sync` repo from its sandbox; the format lives in SYNC.md.
+
 ## Before ANY change — Muse edits this app too
 - Bailey uses Muse (his other assistant) to run Jot day to day, and Muse can also
   change the app code in this repo. Claude handles app changes, but must never
