@@ -1,4 +1,4 @@
-# Jot sync with Muse — kept current to v41 (24 Nov 2026)
+# Jot sync with Muse — kept current to v42 (24 Nov 2026)
 
 > **Rule:** every Jot change that touches data, fields or features is written up here in the
 > same commit, so Muse can always work the app fully. See "What changed (for Muse)" at the end.
@@ -141,10 +141,9 @@ Muse must **never write** it — the phone overwrites it daily and never reads i
    re-read the file and redo the change on the fresh copy — never
    overwrite blindly.
 7. Tell Bailey the note is synced and that it will appear in Jot the next
-   time he opens it (or immediately if Jot is open — the phone auto-syncs
-   on open and ~8s after its own edits; it does not poll while open, so
-   if Jot is already open, ask him to close and reopen it, or tap
-   Sync now in Settings).
+   time he opens it. If Jot is already open, tell him to **pull down on
+   the home screen** (v42) — that syncs straight away. (The phone also
+   auto-syncs on open and ~8s after its own edits; it doesn't poll.)
 
 ## Limits (say these plainly, don't paper over them)
 
@@ -174,6 +173,11 @@ keeps newer + is reported, bad token fails cleanly, token never in backup.
 Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
+
+- **v42 (24 Nov):** pull down on Jot's home screen = refresh. It syncs with this file straight
+  away (so a note Muse just added appears without closing Jot), and if a new version of Jot is
+  on GitHub it shows "Updating Jot…" and loads it. So after Muse writes the file, Bailey can just
+  pull down on home instead of closing and reopening. No change to the file format.
 
 - **v41 (24 Nov):** smoother page animation. No data change.
 - **v40 (23 Nov):** notes get `doneAt` when ticked (set it when Muse ticks, remove when unticking).

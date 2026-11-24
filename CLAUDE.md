@@ -2,6 +2,9 @@
 
 Read this first in any chat about Jot. The full handover is imported below.
 
+## Version: bump TWO places every build
+- `sw.js` line 1 `const CACHE = 'jot-vNN'` **and** `JOT_VERSION` in index.html (pull-to-refresh compares them).
+
 ## Keep Muse in step (Bailey's project rule, 24 Nov 2026)
 - Every change to Jot that touches data, note fields or features gets written up in
   `_source/SYNC.md` in the **same commit**: update the field table if a field changes, and add a

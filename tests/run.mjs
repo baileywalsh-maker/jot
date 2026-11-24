@@ -1110,6 +1110,40 @@ SUITES.look = async function () {   // v40: morning page, Sunday review, shop do
   await o.ctx.close();
 };
 
+SUITES.refresh = async function () {   // v42: pull down on home to refresh / update
+  const swv = fs.readFileSync(path.join(APP, 'sw.js'), 'utf8').match(/const CACHE = '([^']+)'/)[1];
+  let o = await open({ notes: [{ id: 'a', text: 'Milk', type: 'shopping', done: false, ts: 1 }], prefs: { lastBackup: today } });
+  let { q, pg } = o;
+  ok(await q(() => JOT_VERSION) === swv, 'App version in the page matches sw.js (' + swv + ')');
+  const pull = (dist, startSel = '#home .hbar') => q(([d, sel]) => {
+    const el = document.querySelector(sel) || document.getElementById('home'); const r = el.getBoundingClientRect(); const x = r.left + 20, y = r.top + 10;
+    const T = yy => new Touch({ identifier: 1, target: el, clientX: x, clientY: yy, pageX: x, pageY: yy });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [T(y)], targetTouches: [T(y)], changedTouches: [T(y)], bubbles: true, cancelable: true }));
+    for (let i = 1; i <= 10; i++) { const yy = y + d * i / 10; el.dispatchEvent(new TouchEvent('touchmove', { touches: [T(yy)], targetTouches: [T(yy)], changedTouches: [T(yy)], bubbles: true, cancelable: true })); }
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [T(y + d)], bubbles: true, cancelable: true }));
+  }, [dist, startSel]);
+  await pull(40); await pg.waitForTimeout(400);
+  ok(await q(() => !document.getElementById('toast').classList.contains('on') && !document.getElementById('ptr').classList.contains('busy')), 'A small pull does nothing');
+  await pull(200); await pg.waitForTimeout(900);
+  ok(await q(() => document.getElementById('toast').classList.contains('on') && /Up to date/.test(document.getElementById('toast').textContent)), 'Pull down and let go: checks and says "Up to date"');
+  ok(await q(() => !document.getElementById('updating').classList.contains('on') && document.getElementById('home').style.transform === ''), 'Home springs back after');
+  await q(() => { document.getElementById('home').classList.add('typing'); });
+  await pg.waitForTimeout(2600);
+  await pull(200); await pg.waitForTimeout(500);
+  ok(await q(() => !document.getElementById('ptr').classList.contains('busy') && !document.getElementById('toast').classList.contains('on')), 'No pull-to-refresh while typing');
+  await q(() => { document.getElementById('home').classList.remove('typing'); });
+  // a new version is waiting on GitHub
+  await pg.route('**/sw.js?check=*', r => r.fulfill({ body: "const CACHE = 'jot-v999';\n", contentType: 'text/javascript' }));
+  let reloaded = false; pg.on('framenavigated', f => { if (f === pg.mainFrame()) reloaded = true; });
+  await pull(200); await pg.waitForTimeout(250);
+  ok(await q(() => document.getElementById('updating').classList.contains('on') && /v999/.test(document.getElementById('upd-sub').textContent)), 'New version: shows "Updating Jot…"');
+  await pg.waitForTimeout(1200);
+  ok(reloaded, '...then reloads into the new version');
+  ok(await o.saved().then(n => n.length === 1 && n[0].text === 'Milk'), 'Notes untouched by the update');
+  ok(o.errs.length === 0, 'No JS errors ' + o.errs.join(' | '));
+  await o.ctx.close();
+};
+
 // The reminder helper (Cloudflare Worker), run here with a fake store and a fake push service.
 SUITES.helper = async function () {
   const wp = path.join(ROOT, '_source', 'push-worker', 'worker.js');

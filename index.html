@@ -168,6 +168,22 @@
   .shopdone button{margin-top:14px; font:inherit; font-weight:800; background:var(--shop); color:#10210a; border:none; border-radius:14px; padding:11px 22px;}
   @keyframes pop{from{transform:scale(.92); opacity:0;} to{transform:none; opacity:1;}}
   .note.done .txt{text-decoration:line-through; text-decoration-color:var(--text3); transition:color .3s;}
+  /* v42 pull down on home to refresh: sync + check for a new version */
+  .ptr{position:fixed; left:0; right:0; top:calc(env(safe-area-inset-top) + 6px); z-index:45; display:flex; justify-content:center; pointer-events:none;
+    transform:translateY(-70px); opacity:0;}
+  .ptr.pulling{transition:none;} .ptr:not(.pulling){transition:transform .3s var(--ease), opacity .3s;}
+  .ptr-c{width:40px; height:40px; border-radius:50%; background:var(--card); border:1px solid var(--line2); box-shadow:0 8px 22px rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center; color:var(--text2);}
+  .ptr-c svg{width:20px; height:20px; transition:transform .2s;}
+  .ptr.ready .ptr-c{color:var(--cream);} .ptr.ready .ptr-c svg{transform:rotate(180deg);}
+  .ptr.busy .ptr-c svg{display:none;}
+  .ptr.busy .ptr-c::after{content:''; width:18px; height:18px; border-radius:50%; border:2.5px solid var(--line2); border-top-color:var(--cream); animation:spin .8s linear infinite;}
+  .home.ptr-drag{transition:none !important;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .updating{position:fixed; inset:0; z-index:90; background:var(--bg); display:none; align-items:center; justify-content:center; text-align:center;}
+  .updating.on{display:flex; animation:fadein .25s var(--ease);}
+  .updating b{display:block; font-family:var(--round); font-size:24px; margin-top:18px;} .updating span{color:var(--text3); font-size:14px;}
+  .updating .spin{display:block; width:42px; height:42px; margin:0 auto; border-radius:50%; border:3.5px solid var(--line2); border-top-color:var(--cream); animation:spin .8s linear infinite;}
   /* v40 morning page + Sunday review: full-screen pages */
   .mp{position:fixed; inset:0; z-index:80; background:var(--bg); padding:calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 24px);
     display:none; flex-direction:column; overflow:auto; -webkit-overflow-scrolling:touch;}
@@ -983,6 +999,8 @@
 </head>
 <body>
 
+<div class="ptr" id="ptr" aria-hidden="true"><span class="ptr-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></div>
+<div class="updating" id="updating"><div><span class="spin"></span><b>Updating Jot…</b><span id="upd-sub">Getting the new version</span></div></div>
 <div class="home" id="home">
   <div class="hbar">
     <div class="mark">jot<i>.</i></div>
@@ -5434,6 +5452,79 @@ function showReview(){
 }
 
 // Smooth moves: the tapped category button grows into its list, and shrinks back.
+// ---------- v42: pull down on home to refresh ----------
+// Drag home down from the top and let go: Jot checks GitHub for a new version.
+// New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
+// (the page always loads fresh from the internet, so a reload is the update).
+// Same version -> sync with Muse, re-check reminders, redraw, and say so.
+const JOT_VERSION = 'jot-v42';   // must match line 1 of sw.js (a test checks)
+let ptrBusy = false;
+async function latestVersion(){
+  try{
+    const r = await fetch('sw.js?check=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) return null;
+    const m = (await r.text()).match(/const CACHE = '([^']+)'/);
+    return m ? m[1] : null;
+  }catch(e){ return null; }
+}
+async function refreshNow(){
+  if(ptrBusy) return; ptrBusy = true;
+  try{
+    const v = await latestVersion();
+    if(v && v !== JOT_VERSION){
+      $('updating').classList.add('on'); sfx('open');
+      if(prefs.syncEnabled && syncToken()){ $('upd-sub').textContent = 'Syncing your notes first'; try{ await syncNow({quiet:true}); }catch(e){} }
+      $('upd-sub').textContent = 'Getting ' + v.replace('jot-', '');
+      try{ const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){}
+      setTimeout(()=> location.reload(), 500);
+      return 'update';
+    }
+    let msg = v ? 'Up to date' : 'Offline — showing what\'s saved';
+    if(prefs.syncEnabled && syncToken() && v){
+      const r = await syncNow({quiet:true});
+      if(r && r.ok) msg = (r.pulled ? 'Synced · '+r.pulled+' new from Muse' : 'Synced · up to date');
+      else msg = 'Couldn\'t sync just now';
+    }
+    try{ pushUrlLoaded = null; await loadPushUrl(); if(prefs.pushHelper !== true) helperHere(); schedulePushSync(); }catch(e){}
+    paintTodayWork(); render();
+    toast(msg); feel('select');
+    return 'fresh';
+  } finally { ptrBusy = false; }
+}
+(function pullToRefresh(){
+  const home = $('home'), ptr = $('ptr');
+  const MAX = 110, GO = 70;
+  let y0 = null, x0 = 0, dy = 0, live = false, armed = false;
+  const blocked = t => document.body.classList.contains('in-lists') || home.classList.contains('typing') || document.body.classList.contains('kbd') ||
+    document.querySelector('.sheet.on, .mp.on, .updating.on') || inHours() || (t && t.closest && t.closest('textarea, input, select, [contenteditable]'));
+  const show = d=>{ const p = Math.min(MAX, d); ptr.style.transform = 'translateY('+(p - 50)+'px)'; ptr.style.opacity = Math.min(1, p / GO); home.style.transform = 'translateY('+(p * .35)+'px)'; };
+  const reset = ()=>{ ptr.classList.remove('pulling', 'ready'); home.classList.remove('ptr-drag'); home.style.transform = ''; if(!ptr.classList.contains('busy')){ ptr.style.transform = ''; ptr.style.opacity = ''; } };
+  home.addEventListener('touchstart', e=>{
+    if(ptrBusy || e.touches.length !== 1 || window.scrollY > 0 || home.scrollTop > 0 || blocked(e.target)){ y0 = null; return; }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; live = false; armed = false;
+  }, {passive:true});
+  home.addEventListener('touchmove', e=>{
+    if(y0 === null) return;
+    const d = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+    if(!live){ if(d > 12 && d > dx * 1.5){ live = true; ptr.classList.add('pulling'); home.classList.add('ptr-drag'); } else if(d < -6 || dx > 14){ y0 = null; return; } else return; }
+    e.preventDefault();
+    dy = d * .6; show(dy);
+    const now = dy >= GO;
+    if(now !== armed){ armed = now; ptr.classList.toggle('ready', now); if(now) buzz(); }
+  }, {passive:false});
+  const end = async ()=>{
+    if(y0 === null){ return; }
+    y0 = null;
+    if(!live){ return; }
+    if(!armed){ reset(); return; }
+    ptr.classList.add('busy'); ptr.classList.remove('pulling'); ptr.style.transform = 'translateY(14px)'; ptr.style.opacity = '1';
+    home.classList.remove('ptr-drag'); home.style.transform = 'translateY(26px)';
+    const r = await refreshNow();
+    if(r !== 'update'){ ptr.classList.remove('busy', 'ready'); ptr.style.transform = ''; ptr.style.opacity = ''; home.style.transform = ''; }
+  };
+  home.addEventListener('touchend', end); home.addEventListener('touchcancel', end);
+})();
+
 let heroType = null, morphing = false;
 // The slide-in for Lists must stay off after a grow animation: switching it back on as the
 // animation ends made the page replay its slide-in, which looked like a shake (v41).
