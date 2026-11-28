@@ -744,6 +744,8 @@
     .paperwrap{box-shadow:none; padding:0; border-radius:0;}
   }
   .needkind .chip.kind{animation:needkind .5s var(--ease) 2;}
+  .types .askk{flex-shrink:0; font-size:13px; font-weight:700; color:var(--cream); margin-right:2px;}
+  .types.asking .chip.kind{font-size:15px; padding:9px 14px; box-shadow:0 0 0 2px currentColor inset;}
   @keyframes needkind{0%,100%{transform:none;} 30%{transform:translateY(-4px) scale(1.06);} 60%{transform:translateY(1px);}}
   @keyframes slidein{from{opacity:0; transform:translateX(24px);} to{opacity:1; transform:none;}}
   @keyframes drop{from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:none;}}
@@ -2606,6 +2608,7 @@ let picked = TYPES[prefs.lastType] ? prefs.lastType : 'shopping';
 let pickedKind = tags.indexOf(prefs.lastKind) >= 0 ? prefs.lastKind : tags[0];
 let tab = 'all', showDone = false, searching = false, query = '';
 let editing = null, arrivedIds = new Set();
+let asking = false;   // add bar waiting for a subcategory pick
 
 // =====================================================================
 // Render
@@ -2627,19 +2630,31 @@ function paintTypes(){
         (on?' style="background:'+kindColour(k, picked)+'"':' style="color:'+kindColour(k, picked)+'"')+'>'+esc(k)+'</button>';
     }).join('');
   }
+  if(asking && kindsFor(picked).length) h = '<span class="askk">Which one? Tap to add</span>' + h;
   h += '<button class="add" id="add">Add</button>';
   $('types').innerHTML = h;
+  $('types').classList.toggle('asking', !!(asking && kindsFor(picked).length));
   $('types').querySelectorAll('[data-t]').forEach(b=> b.onclick = ()=>{
     feel('select'); picked = b.dataset.t; prefs.lastType = picked; lsSet(K.prefs,prefs);
     paintTypes(); paintAgain(); understand();
   });
-  $('types').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{
-    feel('select'); pickedKind = b.dataset.k; prefs.lastKind = pickedKind; lsSet(K.prefs,prefs); paintTypes();
+  $('types').querySelectorAll('[data-k]').forEach(b=>{
+    // Keep the keyboard (and dictation) up while picking.
+    b.addEventListener('pointerdown', e=>{ if(document.activeElement === $('cap')) e.preventDefault(); });
+    b.onclick = ()=>{
+      const waiting = asking && !!$('cap').value.trim();
+      pickedKind = b.dataset.k; prefs.lastKind = pickedKind; lsSet(K.prefs,prefs);
+      // Text waiting for a subcategory? This tap answers it, so save straight away.
+      if(waiting){ asking = false; addFromBox(); return; }
+      feel('select'); paintTypes();
+    };
   });
   $('add').onclick = addFromBox;
   syncAdd();
 }
-function syncAdd(){ const has = !!$('cap').value.trim(); const b = $('add'); if(b) b.disabled = !has; $('capture').classList.toggle('has', has); }
+// The Add button never greys out: talk-to-text can fill the box without telling us,
+// so Add always reads the box itself when tapped.
+function syncAdd(){ const has = !!$('cap').value.trim(); const b = $('add'); if(b) b.disabled = false; $('capture').classList.toggle('has', has); }
 
 // "Buy again" — things you have bought before, one tap to add back.
 function paintAgain(){
@@ -2686,7 +2701,7 @@ function paintTabs(){
   $('tabs').innerHTML = h;
   $('tabs').querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=>{
     if(tab === b.dataset.tab) return;
-    feel('tap'); tab = b.dataset.tab; kindFilter = null; render();
+    feel('tap'); tab = b.dataset.tab; kindFilter = null; asking = false; render();
     window.scrollTo({top:0, behavior:'smooth'});
   });
 }
@@ -3056,12 +3071,15 @@ function boxKinds(){
 // A category with subcategories needs one picked before anything is added.
 function needKind(){
   if(!kindsFor(picked).length || boxKinds()) return false;
-  feel('error'); toast('Pick a subcategory first');
+  feel('error'); toast('Which '+typeName(picked).replace(/s$/,'').toLowerCase()+'? Tap one to add it');
+  asking = true; paintTypes();
   const t = $('types'); t.classList.remove('needkind'); void t.offsetWidth; t.classList.add('needkind');
   return true;
 }
 function addFromBox(){
-  if($('cap').value.trim() && needKind()) return;
+  if(!$('cap').value.trim()){ feel('error'); toast('Type or say something first'); return; }
+  if(needKind()) return;
+  asking = false;
   const r = addText(picked, $('cap').value, boxKinds());
   if(!r){ feel('error'); return; }
   $('cap').value = ''; grow(); understand();
@@ -3240,6 +3258,10 @@ function homeUnderstand(){
 }
 
 hcap.addEventListener('input', ()=>{ hgrow(); homeUnderstand(); paintHome(); });
+// Talk-to-text can fill the box silently — notice it so the buttons light up.
+let hcapSeen = '', hcapWatch = null;
+function hcapCheck(){ if(hcap.value !== hcapSeen){ hcapSeen = hcap.value; hgrow(); homeUnderstand(); paintHome(); } }
+['change','compositionend','paste'].forEach(ev=> hcap.addEventListener(ev, hcapCheck));
 hcap.addEventListener('keydown', e=>{
   if(e.key !== 'Enter' || e.shiftKey) return;   // shift+return still makes a new line
   e.preventDefault();
@@ -3248,7 +3270,8 @@ hcap.addEventListener('keydown', e=>{
   const t = TYPES[prefs.lastType] ? prefs.lastType : 'shopping';
   homeTap(t);
 });
-hcap.addEventListener('focus', ()=>{ $('home').classList.add('typing'); $('bigbox').classList.add('focus'); });
+hcap.addEventListener('focus', ()=>{ $('home').classList.add('typing'); $('bigbox').classList.add('focus'); clearInterval(hcapWatch); hcapWatch = setInterval(hcapCheck, 400); });
+hcap.addEventListener('blur', ()=> clearInterval(hcapWatch));
 hcap.addEventListener('blur',  ()=>{
   $('bigbox').classList.remove('focus');
   // small delay so the layout never moves under a finger mid-tap
@@ -5237,10 +5260,15 @@ window.__jotSync = {now:syncNow, merge:syncMerge, pack:syncPackLocal, state:sync
 // ---------- capture box ----------
 const cap = $('cap');
 function grow(){ cap.style.height = 'auto'; cap.style.height = Math.min(180, cap.scrollHeight)+'px'; }
-cap.addEventListener('input', ()=>{ grow(); syncAdd(); understand(); paintAgain(); });
+cap.addEventListener('input', ()=>{ grow(); syncAdd(); understand(); paintAgain(); if(asking && !cap.value.trim()){ asking = false; paintTypes(); } });
+// Talk-to-text doesn't always send 'input' — catch the other signals too.
+['change','keyup','compositionend','paste'].forEach(ev=> cap.addEventListener(ev, ()=>{ grow(); syncAdd(); understand(); }));
+// Belt and braces: while the box is in use, notice text that arrived silently.
+let capSeen = '', capWatch = null;
+function capCheck(){ if(cap.value !== capSeen){ capSeen = cap.value; grow(); syncAdd(); understand(); paintAgain(); } }
 cap.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); addFromBox(); } });
-cap.addEventListener('focus', ()=> $('capture').classList.add('focus'));
-cap.addEventListener('blur',  ()=> $('capture').classList.remove('focus'));
+cap.addEventListener('focus', ()=>{ $('capture').classList.add('focus'); clearInterval(capWatch); capWatch = setInterval(capCheck, 400); });
+cap.addEventListener('blur',  ()=>{ $('capture').classList.remove('focus'); capCheck(); clearInterval(capWatch); });
 
 // ---------- search ----------
 $('b-back').onclick = ()=>{ feel('tap'); try{ history.back(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('in-lists')) showHome(); }, 60); };
@@ -5457,7 +5485,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v42';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v43';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{

@@ -96,7 +96,7 @@ const SUITES = {
     await pg.fill('#cap', 'Book dentist'); await pg.dispatchEvent('#cap', 'input'); await pg.click('#add'); await pg.waitForTimeout(400);
     ok(!(await saved()).some(x => x.text === 'Book dentist'), 'No subcategory picked: not added');
     ok(await pg.inputValue('#cap') === 'Book dentist', 'Typing is kept when blocked');
-    await pg.click('#types [data-k="Home"]'); await pg.click('#add'); await pg.waitForTimeout(400);
+    await pg.click('#types [data-k="Home"]'); await pg.waitForTimeout(400);   // v43: one tap saves
     n = (await saved()).find(x => x.text === 'Book dentist');
     ok(n && JSON.stringify(n.kinds) === '["Home"]', 'After picking Home it adds to Home');
     await q(() => showLists('shopping')); await pg.waitForTimeout(300);
@@ -1181,6 +1181,47 @@ SUITES.helper = async function () {
     globalThis.fetch = async () => ({ status: 410 }); await call('sync', { device: dev, reminders: [{ id: 'n9', at: now + 140000 }] }); await W._tick(E, now + 150000);
     ok(!JSON.parse(kv.v).devices[dev], 'A phone that turned notifications off is forgotten');
   } finally { globalThis.fetch = realFetch; }
+};
+
+// Adding from inside a list (v43): typed text, talk-to-text that fills the box silently,
+// and lists with subcategories that ask "which one?" instead of refusing.
+SUITES.listadd = async () => {
+  const { pg, ctx, errs, q, saved } = await open({ kinds: KINDS, prefs: { lastBackup: today, lastKind: 'COACH' } });
+  const into = async t => { await q(() => showHome()); await pg.waitForTimeout(300); await pg.click('#typegrid [data-home="' + t + '"]'); await pg.waitForTimeout(800); };
+  const has = txt => saved().then(a => a.filter(n => n.text === txt));
+  for (const t of ['shopping', 'remember', 'question']) {
+    await into(t); await pg.click('#cap'); await pg.keyboard.type('typed ' + t); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300);
+    ok((await has('typed ' + t)).length === 1 && (await has('typed ' + t))[0].type === t, 'Typed + Enter adds inside ' + t);
+  }
+  // Talk-to-text: text lands in the box with no input event.
+  await into('shopping'); await pg.focus('#cap');
+  await q(() => { document.getElementById('cap').value = 'spoken bread'; }); await pg.waitForTimeout(700);
+  ok(await q(() => getComputedStyle(document.getElementById('types')).display !== 'none'), 'Silent talk-to-text still shows the Add bar');
+  ok(await q(() => !document.getElementById('add').disabled), 'Add button is never greyed out');
+  await pg.click('#add'); await pg.waitForTimeout(300);
+  ok((await has('spoken bread')).length === 1, 'Add saves talk-to-text inside a list');
+  // To-do has subcategories, none picked: it asks, keeps the text, then one tap saves.
+  await into('todo'); await pg.click('#cap'); await pg.keyboard.type('fix bike'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300);
+  ok((await has('fix bike')).length === 0 && await q(() => document.getElementById('cap').value === 'fix bike'), 'To-do with no subcategory picked keeps the text');
+  ok(await q(() => document.getElementById('types').classList.contains('asking') && /Which one/.test(document.getElementById('types').textContent)), 'It asks which subcategory');
+  await pg.click('#types [data-k="Home"]'); await pg.waitForTimeout(300);
+  const fb = await has('fix bike');
+  ok(fb.length === 1 && fb[0].type === 'todo' && JSON.stringify(fb[0].kinds) === '["Home"]', 'One tap on a subcategory saves it there');
+  ok(await q(() => document.getElementById('cap').value === '' && !document.getElementById('types').classList.contains('asking')), 'Box clears and stops asking');
+  // Next one in To-do remembers Home, so it adds straight away.
+  await pg.click('#cap'); await pg.keyboard.type('mow lawn'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300);
+  ok((await has('mow lawn')).length === 1, 'Next To-do adds straight away with the last subcategory');
+  // Text never leaks into another list.
+  ok((await saved()).every(n => !/fix bike.+|.+fix bike/.test(n.text)), 'Text from one list never joins the next note');
+  // Filtered to a subcategory: adds there with no question.
+  await into('idea'); await q(() => { kindFilter = 'Ledger'; render(); }); await pg.waitForTimeout(200);
+  await pg.click('#cap'); await pg.keyboard.type('ledger idea'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300);
+  ok(JSON.stringify((await has('ledger idea'))[0]?.kinds) === '["Ledger"]', 'Filtered to a subcategory adds there');
+  // Empty Add says so.
+  await q(() => { document.getElementById('cap').value = ''; addFromBox(); }); await pg.waitForTimeout(200);
+  ok((await saved()).every(n => n.text.trim()), 'Empty Add saves nothing');
+  ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
+  await ctx.close();
 };
 
 for (const [name, fn] of Object.entries(SUITES)) {

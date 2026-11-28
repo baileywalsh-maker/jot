@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v42.** The version lives on line 1 of `sw.js` as
+**Current version: v43.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -263,3 +263,7 @@ Bailey's phone. Same pattern, separate private repos.
   Same → sync with Muse + recheck reminders + toast. `JOT_VERSION` in index.html must match sw.js line 1
   (the `refresh` test fails otherwise) — **bump both** every build. Blocked while typing, in Lists, or with a page open.
 
+- v43: **adding inside a list fixed.** Lists with subcategories (To-do) used to refuse silently unless a
+  subcategory chip was already lit; now the add bar asks "Which one? Tap to add" and one tap saves there
+  (`asking`). The Add button never greys out, and both boxes (`cap`, `hcap`) watch for text that
+  talk-to-text drops in without an input event (`capCheck`/`hcapCheck`). Tests: `listadd` suite.
