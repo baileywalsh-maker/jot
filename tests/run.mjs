@@ -699,6 +699,27 @@ const SUITES = {
     await q(() => logEdit(sheets[0].shiftIds[0])); await pg.waitForTimeout(150);
     ok(await q(() => !document.getElementById('lg-save') && document.getElementById('hr-body').textContent.includes('Already sent on TS-0001')), 'A sent shift can\'t be changed by accident');
     await q(() => hoursGo('main'));
+    // v45: tap a day on the chart -> see that day's shifts, edit or delete any of them
+    await q(() => { shifts.push({ id: 'dv1', job: jobs[1].id, date: today(), start: '08:00', end: '10:00', brk: 0, sent: null }); saveHours(); renderHours(); });
+    await q(t => document.querySelector('[data-wkday="' + t + '"]').click(), today); await pg.waitForTimeout(150);
+    ok(await q(() => hoursView === 'day' && document.querySelectorAll('#dv-list .hr-row').length === 2), 'Tapping a day with shifts opens that day and lists them all');
+    ok(await q(() => /Sent on TS-0001/.test(document.getElementById('dv-list').textContent) && /Job 2|\u00b7/.test(document.getElementById('dv-list').textContent)), 'Day view shows which job and which shifts are already sent');
+    await q(() => document.querySelector('[data-shift="dv1"]').click()); await pg.waitForTimeout(150);
+    ok(await q(() => hoursView === 'log' && !!document.getElementById('lg-del') && !!document.getElementById('lg-save')), 'Tapping an unsent shift opens it to change or delete');
+    await pg.fill('#lg-end', '11:00'); await q(() => document.getElementById('lg-end').dispatchEvent(new Event('input')));
+    await q(() => document.getElementById('lg-save').click()); await pg.waitForTimeout(150);
+    ok(await q(() => shifts.find(s => s.id === 'dv1').end === '11:00' && hoursView === 'day'), 'Saving a change returns to the same day');
+    await q(() => document.getElementById('dv-log').click()); await pg.waitForTimeout(150);
+    ok(await q(t => hoursView === 'log' && logDraft.date === t && !hoursEditing, today), '"Log hours on this day" starts a new shift on that day');
+    await q(() => document.getElementById('back-hours').click()); await pg.waitForTimeout(150);
+    ok(await q(() => hoursView === 'day'), 'Back from a shift returns to its day');
+    await q(() => document.querySelector('[data-shift="dv1"]').click()); await pg.waitForTimeout(150);
+    await q(() => document.getElementById('lg-del').click()); await pg.waitForTimeout(150);
+    await q(() => document.getElementById('dlg-yes').click()); await pg.waitForTimeout(250);
+    ok(await q(() => !shifts.some(s => s.id === 'dv1') && hoursView === 'day'), 'Deleting a shift removes it and stays on the day');
+    await q(() => document.getElementById('back-hours').click()); await pg.waitForTimeout(150);
+    ok(await q(() => hoursView === 'main' && hoursTab === 'week'), 'Back from a day returns to the Week chart');
+    ok(await q(() => { const d = new Date(); d.setDate(d.getDate() + 3); const k = ymd(d); openDay(k); const r = hoursView === 'log' && logDraft.date === k; hoursGo('main'); return r; }), 'A day with nothing logged goes straight to logging');
     // £ on, payment on, for Job 2
     await q(() => { jobs[1].showMoney = true; jobs[1].showPay = true; saveHours();
       shifts.push({ id: 'x1', job: jobs[1].id, date: today(), start: '17:30', end: '20:30', brk: 0, sent: null }); saveHours(); renderHours(); });

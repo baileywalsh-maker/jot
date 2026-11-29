@@ -174,6 +174,7 @@ Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
 
+- **v45 (29 Nov):** Hours → tap a day on the Week chart to see that day's shifts and edit or delete any unsent one (Undo on delete). No data or sync change — shifts keep the same fields.
 - **v43 (28 Nov):** adding a note from inside a list works again (it used to fail in To-do and with
   talk-to-text). If a list has subcategories, Jot now asks which one and saves on one tap. No change
   to the file format or note fields.

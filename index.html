@@ -713,6 +713,7 @@
   .hr-sub{font-size:13px; color:var(--text3); margin:2px 0 4px;}
   .hr-row{width:100%; display:flex; align-items:center; gap:10px; padding:10px 0; background:none; border:none; color:var(--text); text-align:left; font:inherit; box-shadow:inset 0 1px 0 var(--line);}
   .hr-dt{width:44px; text-align:center; flex-shrink:0;} .hr-dt b{display:block; font-family:var(--round); font-size:18px;} .hr-dt small{font-size:11px; color:var(--text3); font-weight:700;}
+  #dv-list .hr-dt{display:none;} #dv-list .hr-row:first-child{box-shadow:none;}
   .hr-g{flex:1; min-width:0;} .hr-g b{font-size:15px;} .hr-g span{display:block; font-size:12.5px; color:var(--text3);}
   .hr-m{text-align:right; font-family:var(--round); font-weight:800; font-variant-numeric:tabular-nums;} .hr-m span{display:block; font-size:12px; color:var(--text3); font-weight:600;}
   .hr-sent, .hr-job{width:100%; display:flex; align-items:center; gap:10px; min-height:50px; background:none; border:none; color:var(--text); text-align:left; font:inherit; padding:0;}
@@ -1761,12 +1762,14 @@ function quickLog(jobId){
 }
 
 // ---------- the Hours page ----------
+let hoursDay = null, logFromDay = false;
 let hoursView = 'main', hoursTab = 'week', hoursWeek = 0, hoursEditing = null, hoursSheet = null, logDraft = null, jobDraft = null;
-function openHours(){ hoursView = 'main'; hoursTab = 'week'; renderHours(); openSheet('hours'); $('hours').scrollTop = 0; }
+function openHours(){ hoursDay = null; logFromDay = false; hoursView = 'main'; hoursTab = 'week'; renderHours(); openSheet('hours'); $('hours').scrollTop = 0; }
 function hoursGo(view){ hoursView = view; renderHours(); $('hours').scrollTop = 0; }
 function renderHours(){
   const body = $('hr-body');
   if(hoursView === 'log') return renderLog(body);
+  if(hoursView === 'day') return renderDay(body);
   if(hoursView === 'job') return renderJob(body);
   if(hoursView === 'me') return renderMe(body);
   if(hoursView === 'sheet') return renderSheetView(body);
@@ -1842,7 +1845,7 @@ function renderHours(){
   if($('wk-prev')) $('wk-prev').onclick = ()=>{ feel('tap'); hoursWeek--; renderHours(); };
   if($('wk-next')) $('wk-next').onclick = ()=>{ if(hoursWeek < 0){ feel('tap'); hoursWeek++; renderHours(); } };
   if($('hr-log')) $('hr-log').onclick = ()=>{ feel('tap'); logNew(null, today()); };
-  body.querySelectorAll('[data-wkday]').forEach(b=> b.onclick = ()=>{ feel('tap'); logNew(null, b.dataset.wkday); });
+  body.querySelectorAll('[data-wkday]').forEach(b=> b.onclick = ()=>{ feel('tap'); openDay(b.dataset.wkday); });
   body.querySelectorAll('[data-shift]').forEach(b=> b.onclick = ()=>{ feel('tap'); logEdit(b.dataset.shift); });
   body.querySelectorAll('[data-complete]').forEach(b=> b.onclick = ()=> completeJob(b.dataset.complete));
   body.querySelectorAll('[data-sheet]').forEach(b=> b.onclick = ()=>{ feel('tap'); hoursSheet = b.dataset.sheet; hoursGo('sheet'); });
@@ -1850,11 +1853,41 @@ function renderHours(){
   if($('hr-addjob')) $('hr-addjob').onclick = ()=>{ feel('tap'); jobNew(); };
   if($('hr-me')) $('hr-me').onclick = ()=>{ feel('tap'); hoursGo('me'); };
 }
-function shiftRow(s, j){
+function shiftRow(s, j, withJob){
   const d = parseYMD(s.date); const m = shiftMins(s);
+  const sentOn = s.sent ? sheets.find(x=>x.id===s.sent) : null;
+  const sub = (withJob ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+j.c+';margin-right:5px;"></span>'+esc(j.name)+' · ' : '')+
+    (Number(s.brk) ? s.brk+' min break' : 'No break')+(withJob && s.sent ? ' · Sent'+(sentOn ? ' on '+esc(sentOn.no) : '') : '');
   return '<button class="hr-row" data-shift="'+s.id+'"><span class="hr-dt"><b>'+d.getDate()+'</b><small>'+DAYS[d.getDay()].slice(0,3).toUpperCase()+'</small></span>'+
-    '<span class="hr-g"><b>'+tShow(s.start)+' – '+tShow(s.end)+'</b><span>'+(Number(s.brk) ? s.brk+' min break' : 'No break')+'</span></span>'+
+    '<span class="hr-g"><b>'+tShow(s.start)+' – '+tShow(s.end)+'</b><span>'+sub+'</span></span>'+
     '<span class="hr-m">'+(Number(j.rate) ? money(payFor(m, j.rate)) : hmTxt(m))+(Number(j.rate) ? '<span>'+hmTxt(m)+'</span>' : '')+'</span></button>';
+}
+
+// ---------- one day: see, edit or delete its shifts (v45) ----------
+const shiftsOn = d => shifts.filter(s=>s.date===d && jobOf(s.job)).sort((a,b)=>toMin(a.start)-toMin(b.start));
+function openDay(d){
+  if(!shiftsOn(d).length){ logFromDay = false; logNew(null, d); return; }   // nothing logged: straight to logging
+  hoursDay = d; hoursGo('day');
+}
+function renderDay(body){
+  const d = hoursDay; const list = shiftsOn(d);
+  if(!list.length){ hoursDay = null; hoursView = 'main'; return renderHours(); }
+  const m = list.reduce((a,s)=>a+shiftMins(s),0);
+  const pay = list.reduce((a,s)=>{ const j = jobOf(s.job); return a + (Number(j.rate) ? payFor(shiftMins(s), j.rate) : 0); },0);
+  $('hr-h').textContent = DAYS[parseYMD(d).getDay()]+' '+parseYMD(d).getDate();
+  body.innerHTML =
+    '<p class="sub" style="margin-top:-2px;">'+dayLong(d)+(d===today()?' · today':'')+' · <b style="color:var(--cream)">'+hmTxt(m)+'</b>'+(pay ? ' · '+money(pay) : '')+'</p>'+
+    '<div class="card" id="dv-list">'+list.map(s=>shiftRow(s, jobOf(s.job), true)).join('')+'</div>'+
+    '<p class="sub" style="font-size:13px;">Tap a shift to change or delete it.</p>'+
+    '<button class="btn" id="dv-log">+ Log hours on this day</button>';
+  body.querySelectorAll('[data-shift]').forEach(b=> b.onclick = ()=>{ feel('tap'); logFromDay = true; logEdit(b.dataset.shift); });
+  $('dv-log').onclick = ()=>{ feel('tap'); logFromDay = true; logNew(null, d); };
+}
+// After saving/deleting/backing out of a shift: back to its day if we came from one.
+function logDone(){
+  hoursEditing = null;
+  if(logFromDay && hoursDay && shiftsOn(hoursDay).length){ logFromDay = false; hoursGo('day'); return; }
+  logFromDay = false; hoursDay = null; hoursGo('main');
 }
 
 // ---------- log or edit a shift ----------
@@ -1919,12 +1952,14 @@ function renderLog(body){
     const rec = {id: hoursEditing || uid(), job:d.job, date:d.date, start:d.start, end:d.end, brk:Number(d.brk)||0, sent:null};
     if(hoursEditing) shifts = shifts.map(x=> x.id===hoursEditing ? rec : x); else shifts.push(rec);
     saveHours(); feel('add'); toast((hoursEditing ? 'Saved — ' : 'Logged — ')+hmTxt(shiftMins(rec))+' on '+dayShort(rec.date));
-    hoursEditing = null; paintTodayWork(); hoursGo('main');
+    paintTodayWork(); logDone();
   };
   if($('lg-del')) $('lg-del').onclick = async ()=>{
     if(!(await ask('Delete this shift?', dayShort(d.date)+', '+tShow(d.start)+'–'+tShow(d.end), 'Delete', true))) return;
+    const gone = shifts.find(x=>x.id===hoursEditing);
     shifts = shifts.filter(x=>x.id!==hoursEditing); saveHours(); feel('remove');
-    hoursEditing = null; paintTodayWork(); hoursGo('main');
+    paintTodayWork(); logDone();
+    if(gone) toast('Shift deleted', 'Undo', ()=>{ if(!shifts.some(x=>x.id===gone.id)){ shifts.push(gone); saveHours(); paintTodayWork(); renderHours(); } });
   };
 }
 
@@ -4357,7 +4392,8 @@ function sheetBack(id){
   }
   // Inside Hours: Back returns to the Hours page first.
   if(id === 'hours' && typeof hoursView !== 'undefined' && hoursView !== 'main'){
-    hoursEditing = null; hoursGo('main'); return;
+    if(hoursView === 'log' && logFromDay){ logDone(); return; }
+    hoursEditing = null; hoursDay = null; logFromDay = false; hoursGo('main'); return;
   }
   // Inside the locked section's settings: Back steps out one level at a time.
   if(id === 'vault' && typeof vaultView !== 'undefined' && vaultView !== 'list'){
@@ -5342,7 +5378,7 @@ $('d-lists').onclick = ()=>{
 $('d-hours').onclick = ()=>{
   feel('tap');
   if(!inHours()){ openHours(); return; }
-  if(hoursView !== 'main'){ hoursEditing = null; hoursGo('main'); }
+  if(hoursView !== 'main'){ hoursEditing = null; hoursDay = null; logFromDay = false; hoursGo('main'); }
   else $('hours').scrollTo({top:0, behavior:'smooth'});
 };
 $('d-search').onclick = ()=>{
@@ -5485,7 +5521,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v44';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v45';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{

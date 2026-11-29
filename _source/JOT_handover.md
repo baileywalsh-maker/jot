@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v44.** The version lives on line 1 of `sw.js` as
+**Current version: v45.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -268,3 +268,6 @@ Bailey's phone. Same pattern, separate private repos.
   (`asking`). The Add button never greys out, and both boxes (`cap`, `hcap`) watch for text that
   talk-to-text drops in without an input event (`capCheck`/`hcapCheck`). Tests: `listadd` suite.
 - v44: tidy-up — the "Adds to …" label hides while the add bar asks which subcategory.
+- v45: **edit or delete logged hours on any day.** Tapping a day on the Week chart opens that day (`openDay`, `renderDay`, view `day`)
+  listing every shift with its job and sent status. Tap one to change/delete it (Undo on delete); Save/Delete/Back return to the day
+  (`logDone`, `logFromDay`). A day with nothing logged still goes straight to logging. Sent shifts stay locked. Tests in `hours`.
