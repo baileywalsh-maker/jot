@@ -720,6 +720,33 @@ const SUITES = {
     await q(() => document.getElementById('back-hours').click()); await pg.waitForTimeout(150);
     ok(await q(() => hoursView === 'main' && hoursTab === 'week'), 'Back from a day returns to the Week chart');
     ok(await q(() => { const d = new Date(); d.setDate(d.getDate() + 3); const k = ymd(d); openDay(k); const r = hoursView === 'log' && logDraft.date === k; hoursGo('main'); return r; }), 'A day with nothing logged goes straight to logging');
+    // v46: shift checklist, optionally on the timesheet (off by default)
+    await q(() => { shifts.push({ id: 'ck1', job: jobs[1].id, date: today(), start: '08:00', end: '10:00', brk: 0, sent: null }); saveHours(); logEdit('ck1'); }); await pg.waitForTimeout(150);
+    ok(await q(() => !!document.getElementById('ck') && !document.getElementById('ck-show').checked), 'Shift has a checklist; "Add to timesheet" starts off');
+    for (const t of ['Hoover', 'Bins', 'Windows']) { await pg.fill('#ck-in', t); await q(() => document.getElementById('ck-addb').click()); }
+    await q(() => document.querySelectorAll('[data-ck]')[0].click()); await q(() => document.querySelectorAll('[data-ck]')[1].click());
+    ok(await q(() => { const s = shifts.find(x => x.id === 'ck1'); return s.checks.length === 3 && s.checks.filter(c => c.done).length === 2 && !s.showChecks; }), 'Adding and ticking tasks saves straight away');
+    ok(await q(() => document.getElementById('ck-count').textContent === '2 of 3 done'), 'Shows "2 of 3 done"');
+    await q(() => document.querySelectorAll('[data-ckx]')[2].click());
+    ok(await q(() => shifts.find(x => x.id === 'ck1').checks.length === 2), 'A task can be removed');
+    ok(await q(() => JSON.stringify(jobOf(shifts.find(x => x.id === 'ck1').job).checks) === '["Hoover","Bins"]'), 'Jot remembers the job\'s usual tasks');
+    await q(() => { logNew(shifts.find(x => x.id === 'ck1').job, today()); }); await pg.waitForTimeout(150);
+    ok(await q(() => document.querySelectorAll('.ck-row').length === 2 && !document.querySelector('.ck-row.done')), 'A new shift for that job starts with its usual tasks, unticked');
+    await q(() => hoursGo('main'));
+    // off by default: not on the timesheet
+    let ckj = await q(() => shifts.find(x => x.id === 'ck1').job);
+    await q(id => { const keep = shifts.filter(s => s.job === id && s.id !== 'ck1' && !s.sent); keep.forEach(s => s.sent = 'hold'); window.__hold = keep.map(s => s.id); completeJob(id); }, ckj); await pg.waitForTimeout(250);
+    let ckSh = await q(() => sheets[sheets.length - 1]);
+    ok(!ckSh.rows[0].tasks && !(await q(() => sheetHTML(sheets[sheets.length - 1]))).includes('Hoover'), 'Toggle off: tasks stay off the timesheet');
+    await q(() => { unsend(sheets[sheets.length - 1].id); });
+    // switch on: ticked tasks only appear
+    await q(() => { logEdit('ck1'); }); await pg.waitForTimeout(100);
+    await q(() => { const c = document.getElementById('ck-show'); c.checked = true; c.dispatchEvent(new Event('change')); });
+    await q(id => completeJob(id), ckj); await pg.waitForTimeout(250);
+    const ckHtml = await q(() => sheetHTML(sheets[sheets.length - 1])), ckTxt = await q(() => sheetText(sheets[sheets.length - 1]));
+    ok(ckHtml.includes('Hoover') && ckHtml.includes('Bins') && ckTxt.includes('Done: Hoover, Bins'), 'Toggle on: ticked tasks show under the shift (email and plain text)');
+    await q(() => { const sid = sheets[sheets.length - 1].id; unsend(sid); shifts = shifts.filter(s => s.id !== 'ck1'); shifts.forEach(s => { if (s.sent === 'hold') s.sent = null; }); saveHours(); hoursGo('main'); });
+    ok(await q(() => { const old = { id: 'o1', job: jobs[0].id, date: today(), start: '09:00', end: '10:00', brk: 0, sent: null }; return shiftMins(old) === 60 && !('checks' in old); }), 'Old shifts with no checklist still work');
     // £ on, payment on, for Job 2
     await q(() => { jobs[1].showMoney = true; jobs[1].showPay = true; saveHours();
       shifts.push({ id: 'x1', job: jobs[1].id, date: today(), start: '17:30', end: '20:30', brk: 0, sent: null }); saveHours(); renderHours(); });
@@ -1243,6 +1270,94 @@ SUITES.listadd = async () => {
   ok((await saved()).every(n => n.text.trim()), 'Empty Add saves nothing');
   ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
   await ctx.close();
+};
+
+// v46: the upgrade — greeting, quick actions, reorder, clock, month card, shift note, accent, empty states
+SUITES.upgrade = async () => {
+  const td = new Date(); const ymdL = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const today = ymdL(td);
+  const o = await open({ kinds: KINDS, prefs: { lastBackup: today, me: { name: 'Bailey Walsh' } }, notes: [
+    { id: 'a', text: 'Plant pot', type: 'shopping', done: false, ts: 3 },
+    { id: 'b', text: 'Gift card', type: 'shopping', done: false, ts: 2 },
+    { id: 'c', text: 'Picture frame', type: 'shopping', done: false, ts: 1 },
+    { id: 'd', text: 'Passport', type: 'todo', kinds: ['Errand'], due: today, done: false, ts: 4 } ] });
+  const { pg, q, errs, saved } = o;
+  // greeting
+  ok(await q(() => /^(Good (morning|afternoon|evening)|Still up), Bailey$/.test(document.getElementById('h-hi').textContent)), 'Home greets you by name for the time of day');
+  ok(await q(() => /1 due today/.test(document.getElementById('h-date').textContent) && !!document.body.dataset.part), 'Date line shows what\'s due, and the glow follows the time of day');
+  ok(await q(() => document.getElementById('hcap').placeholder === "What's on your mind?"), 'The box still asks what\'s on your mind');
+  // quick actions
+  await q(() => showLists('shopping')); await pg.waitForTimeout(400);
+  await q(() => openQuick('b')); await pg.waitForTimeout(200);
+  ok(await q(() => document.getElementById('qa').classList.contains('on') && /Gift card/.test(document.querySelector('.qa-prev').textContent)), 'Press and hold opens quick actions with the note on top');
+  await q(() => document.getElementById('qa-pin').click()); await pg.waitForTimeout(150);
+  ok((await saved()).find(n => n.id === 'b').pinned === true && await q(() => !document.getElementById('qa').classList.contains('on')), 'Pin from quick actions');
+  await q(() => openQuick('b')); await q(() => document.querySelector('[data-qmove="todo"]').click()); await pg.waitForTimeout(100);
+  ok(await q(() => !!document.querySelector('[data-qkind="Errand"]')), 'Moving to a list with subcategories asks which one');
+  await q(() => document.querySelector('[data-qkind="Home"]').click()); await pg.waitForTimeout(150);
+  let b = (await saved()).find(n => n.id === 'b');
+  ok(b.type === 'todo' && JSON.stringify(b.kinds) === '["Home"]', 'Move to To-do > Home');
+  await q(() => document.getElementById('toast-b').click()); await pg.waitForTimeout(150);
+  ok((await saved()).find(n => n.id === 'b').type === 'shopping', 'Undo puts it back');
+  await q(() => showLists('todo')); await pg.waitForTimeout(300);
+  await q(() => openQuick('d')); await q(() => document.querySelector('[data-qdate=""]').click()); await pg.waitForTimeout(150);
+  ok(!(await saved()).find(n => n.id === 'd').due, 'Date chips: "No date" clears it');
+  await q(() => openQuick('d')); await q(() => document.querySelectorAll('[data-qdate]')[1].click()); await pg.waitForTimeout(150);
+  ok((await saved()).find(n => n.id === 'd').due > today, 'Date chips: Tomorrow');
+  // reorder
+  await q(() => showLists('shopping')); await pg.waitForTimeout(300);
+  await q(() => { notes.find(n => n.id === 'b').pinned = false; lsSet(K.notes, notes); render(); openQuick('a'); });
+  await q(() => document.getElementById('qa-order').click()); await pg.waitForTimeout(200);
+  ok(await q(() => document.body.classList.contains('reorder') && getComputedStyle(document.querySelector('[data-grip]')).display !== 'none'), 'Reorder mode shows drag handles and a Done bar');
+  const before = await q(() => [...document.querySelectorAll('#list .row')].map(r => r.dataset.id).join(''));
+  const g = await pg.$('.row[data-id="a"] [data-grip]'); const gb = await g.boundingBox();
+  const last = await (await pg.$('.row[data-id="c"]')).boundingBox();
+  await pg.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await pg.mouse.down();
+  for (let i = 1; i <= 8; i++) await pg.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2 + (last.y + last.height - gb.y) * i / 8);
+  await pg.mouse.up(); await pg.waitForTimeout(150);
+  await q(() => document.getElementById('rbar-done').click()); await pg.waitForTimeout(200);
+  const after = await q(() => [...document.querySelectorAll('#list .row')].map(r => r.dataset.id).join(''));
+  ok(before === 'abc' && after === 'bca', 'Dragging the top note to the bottom keeps that order (' + before + ' → ' + after + ')');
+  ok((await saved()).filter(n => typeof n.ord === 'number').length === 3, 'Order is saved on the notes');
+  ok(await q(() => !document.body.classList.contains('reorder')), 'Done leaves reorder mode');
+  // empty state icon
+  await q(() => { notes = notes.filter(n => n.type !== 'remember'); showLists('remember'); }); await pg.waitForTimeout(300);
+  ok(await q(() => !!document.querySelector('.empty .eico svg')), 'Empty lists show a calm icon');
+  // accent
+  await q(() => { prefs.accent = 'sage'; applyTheme(); });
+  ok(await q(() => getComputedStyle(document.documentElement).getPropertyValue('--cream').trim() === '#b5cfa8'), 'Accent colour changes the app\'s highlight colour');
+  await q(() => { prefs.theme = 'light'; applyTheme(); });
+  ok(await q(() => getComputedStyle(document.documentElement).getPropertyValue('--cream').trim() === '#3d6b4b'), 'Accent has a deeper shade in light mode');
+  await q(() => { prefs.accent = 'cream'; prefs.theme = 'dark'; applyTheme(); });
+  ok(await q(() => !document.documentElement.style.getPropertyValue('--cream')), 'Sand (default) uses the original colours');
+  // clock in / out
+  await q(() => { jobs = [{ id: 'j', name: 'Global Highland', c: '#7fb2e5', kind: 'employed', rate: 12, start: '07:00', end: '11:00', brk: 0, to: 'GH' }]; shifts = []; saveHours(); openHours(); });
+  await pg.waitForTimeout(300);
+  await q(() => document.querySelector('[data-twclock="j"]').click()); await pg.waitForTimeout(150);
+  ok(await q(() => !!prefs.clock && !!document.getElementById('clk-t') && document.getElementById('d-hdot').classList.contains('clock')), 'Clock in starts a live timer (green dot on Hours)');
+  ok(JSON.parse(await q(() => localStorage.getItem('jot:prefs'))).clock, 'The running clock is saved, so it survives closing Jot');
+  await q(() => { prefs.clock.at = Date.now() - (2 * 3600 + 17 * 60) * 1000; lsSet(K.prefs, prefs); });
+  await pg.waitForTimeout(1100);
+  ok(await q(() => /^2:17:0\d$/.test(document.getElementById('clk-t').textContent)), 'Timer ticks: 2:17:0x');
+  await q(() => document.getElementById('clk-out').click()); await pg.waitForTimeout(200);
+  ok(await q(() => shifts.length === 1 && shiftMins(shifts[0]) >= 136 && shiftMins(shifts[0]) <= 138 && !prefs.clock), 'Clock out logs the real hours (2h 17m)');
+  // month card
+  await q(() => renderHours()); await pg.waitForTimeout(100);
+  ok(await q(() => !!document.querySelector('.mo') && /so far/.test(document.querySelector('.mo').textContent)), 'Month-so-far card on the Week tab');
+  await q(() => { const d = new Date(); d.setMonth(d.getMonth() - 1, 1); shifts.push({ id: 'p', job: 'j', date: ymd(d), start: '07:00', end: '08:00', brk: 0, sent: null }); saveHours(); renderHours(); });
+  ok(await q(() => /▲ .* on /.test(document.querySelector('.mo-cmp').textContent)), 'Compares with last month at the same point');
+  // shift note on the timesheet (off by default)
+  await q(() => logEdit(shifts[0].id)); await pg.waitForTimeout(150);
+  await pg.fill('#lg-note', 'Covered for Sam'); await q(() => document.getElementById('lg-note').dispatchEvent(new Event('input')));
+  await pg.waitForTimeout(650);
+  ok(await q(() => shifts[0].note === 'Covered for Sam' && !shifts[0].showNote && !document.getElementById('nt-show').checked), 'Shift note saves; "Note" on the timesheet starts off');
+  await q(() => { prefs.me = { name: 'Bailey Walsh' }; completeJob('j'); }); await pg.waitForTimeout(200);
+  ok(!(await q(() => sheetHTML(sheets[sheets.length - 1]))).includes('Covered for Sam'), 'Note stays off the timesheet unless switched on');
+  await q(() => { unsend(sheets[sheets.length - 1].id); logEdit(shifts[0].id); }); await pg.waitForTimeout(100);
+  await q(() => { const c = document.getElementById('nt-show'); c.checked = true; c.dispatchEvent(new Event('change')); completeJob('j'); }); await pg.waitForTimeout(200);
+  ok((await q(() => sheetHTML(sheets[sheets.length - 1]))).includes('Covered for Sam') && (await q(() => sheetText(sheets[sheets.length - 1]))).includes('Note: Covered for Sam'), 'Switched on: note shows under the shift');
+  ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
+  await o.ctx.close();
 };
 
 for (const [name, fn] of Object.entries(SUITES)) {

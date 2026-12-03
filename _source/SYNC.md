@@ -57,6 +57,7 @@ hours, jobs, shifts, sheets/invoices. Muse must never add them to this file.
 | `doneAt` | ms timestamp when ticked (v40, used by the Sunday review). Set it when ticking, delete/null it when unticking |
 | `ts` / `upd` | created / last changed (ms). Always set `upd` to now on any change |
 | `kinds` | subcategories, e.g. `["Errand"]`. Required if the category has subcategories |
+| `ord` | optional number — Bailey's manual order inside a list (v46). Leave it as it is |
 | `due` | `YYYY-MM-DD` (local date, never from `toISOString`) or null |
 | `dueTime` | `HH:MM` or null |
 | `repeat` | `day` `week` `fortnight` `month` `year` or null |
@@ -173,6 +174,12 @@ keeps newer + is reported, bad token fails cleanly, token never in backup.
 Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
+
+- **v46 (3 Dec):** new optional note field **`ord`** (number): Bailey's own order inside a list (drag to reorder).
+  Lower = higher up; notes without `ord` sit above ordered ones. Muse: leave `ord` alone, and don't set it on new
+  notes. Shifts (phone + `jot-copy.json` only, never in `jot-sync.json`) gained `checks` ([{t, done}]),
+  `showChecks`, `note`, `showNote` (both "show" switches start off), and jobs gained `checks` (usual tasks, text only).
+  `prefs.clock` = {job, at} while a shift is clocked in; `prefs.accent` = colour name. Nothing else changed in the file.
 
 - **v45 (29 Nov):** Hours → tap a day on the Week chart to see that day's shifts and edit or delete any unsent one (Undo on delete). No data or sync change — shifts keep the same fields.
 - **v43 (28 Nov):** adding a note from inside a list works again (it used to fail in To-do and with

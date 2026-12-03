@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v45.** The version lives on line 1 of `sw.js` as
+**Current version: v46.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -271,3 +271,23 @@ Bailey's phone. Same pattern, separate private repos.
 - v45: **edit or delete logged hours on any day.** Tapping a day on the Week chart opens that day (`openDay`, `renderDay`, view `day`)
   listing every shift with its job and sent status. Tap one to change/delete it (Undo on delete); Save/Delete/Back return to the day
   (`logDone`, `logFromDay`). A day with nothing logged still goes straight to logging. Sent shifts stay locked. Tests in `hours`.
+
+## v46 (3 Dec 2026) — the upgrade (Bailey: "add all of them", clean / professional / creative)
+1. **Shift checklist** (`shift.checks` [{t,done}], `paintChecks`, `draftChecks`): add/tick/remove tasks; ticks save live on a saved shift.
+   Jot remembers each job's tasks (`job.checks`, from the last saved list) and pre-fills new shifts, unticked.
+2. **Clock in / out** (`prefs.clock` {job, at}, `clockIn`, `clockOut`, `clockHTML`): play button on each Today row, live hero card with
+   a ticking timer, green pulsing dot on the Hours button. Clock out logs a real shift (break 0) with Edit in the toast. Cancel = nothing logged.
+3. **Month card** (`monthHTML`): month so far (hours + £ before tax), vs last month at the same date, bar with a marker line.
+   Hours totals count up when Hours opens (`countUp`, `hoursAnim`).
+4. **Shift note** (`shift.note`). "On the timesheet" card has two switches, both off by default: Ticked tasks (`showChecks`) and
+   Note (`showNote`). Sheet rows carry `tasks` / `note` → a small line under the shift (email + plain text).
+5. **Press and hold a note** (`openQuick`, `#qa`): preview + Date chips (Today / Tomorrow / Next week / No date), Move to (asks the
+   subcategory if needed), Pin, Edit, Reorder this list, Delete. Undo on date and move. Also right-click on desktop.
+6. **Drag to reorder** (`note.ord`, `startReorder`, `attachGrip`, `gripEnd` on window): handles appear, bar above the dock with Done.
+   `sortNotes`: pinned first, then `ord` (unplaced notes on top), then dates, then newest.
+7. **Home greeting**: "Good evening, Bailey" (`paintGreet`, name from Hours › Your details), date line shows due/late counts,
+   soft glow behind home that follows the time of day (`body[data-part]`). Box placeholder is now "What's on your mind?".
+8. **Polish**: icon on empty lists (`emptyState` → `emptyText`), count-up numbers, wrapped chips.
+9. **Accent colour** (`prefs.accent`, `ACCENTS`, `applyAccent`): Settings › Look. Sand (default) / Sage / Sky / Rose / Amber / Lilac;
+   overrides `--cream`, with a deeper shade in light mode. The home-screen icon itself can't change (iPhone limit).
+Tests: `upgrade` suite (28) + checklist/notes checks in `hours`. Full run: 335 passed.
