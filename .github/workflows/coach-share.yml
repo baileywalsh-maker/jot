@@ -1,0 +1,51 @@
+# Deploys COACH's trainer-sharing helper (Worker "coach-share") with this repo's Cloudflare key.
+# Bailey OK'd using Jot's key for this (10 Dec 2026). The worker code lives in the COACH repo
+# (_source/share-worker/). To redeploy after a change there, bump coach-share-retry.txt here.
+# Writes coach-share-status.txt (no secrets) so Claude can see the result.
+name: COACH trainer helper
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/coach-share.yml', 'coach-share-retry.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: coach-share
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: baileywalsh-maker/COACH
+          path: coach-src
+          sparse-checkout: _source/share-worker
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Deploy
+        working-directory: coach-src/_source/share-worker
+        run: |
+          set +e
+          ST=$GITHUB_WORKSPACE/coach-share-status.txt
+          fail(){ echo "$(date -u +%FT%TZ) failed: $1" > $ST; echo "::error::$1"; exit 0; }
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || fail "no CLOUDFLARE_API_TOKEN secret"
+          npm i -g wrangler@3 >/dev/null 2>&1 || fail "could not install wrangler"
+          findkv(){ npx wrangler kv namespace list 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const a=JSON.parse(s);const n=a.find(x=>/^coach-share-SHARE$/.test(x.title));process.stdout.write(n?n.id:'')}catch(e){}})"; }
+          ID=$(findkv)
+          if [ -z "$ID" ]; then npx wrangler kv namespace create SHARE > /tmp/kv.txt 2>&1 || fail "could not make storage: $(tail -c 300 /tmp/kv.txt | tr '\n' ' ')"; ID=$(findkv); fi
+          [ -n "$ID" ] || fail "storage made but not found"
+          sed -i "s/KV_ID_SET_BY_WORKFLOW/$ID/" wrangler.toml
+          npx wrangler deploy > /tmp/dep.txt 2>&1 || fail "deploy: $(grep -iE 'error|subdomain' /tmp/dep.txt | head -3 | tr '\n' ' ')"
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/dep.txt | head -1)
+          [ -n "$URL" ] || fail "deployed but no workers.dev address"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/")
+          echo "$(date -u +%FT%TZ) ok: $URL (answers $CODE)" > $ST
+      - name: Save the result to the repo
+        if: always()
+        run: |
+          git config user.name "jot-helper-bot"; git config user.email "actions@users.noreply.github.com"
+          [ -f coach-share-status.txt ] && git add coach-share-status.txt
+          if ! git diff --cached --quiet; then git commit -m "COACH trainer helper: $(cut -c1-60 coach-share-status.txt)"; git pull --rebase --autostash -q origin main; git push -q origin HEAD:main; fi
