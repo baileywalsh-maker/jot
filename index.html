@@ -97,6 +97,17 @@
     padding:13px 14px 11px; margin:12px 0 18px; transition:border-color .2s, box-shadow .2s;
   }
   .capture.focus{border-color:var(--line2); box-shadow:0 0 0 4px rgba(232,220,196,.05);}
+  .capture{position:relative;}
+  .send{position:absolute; top:8px; right:8px; width:36px; height:36px; border-radius:50%; border:none; padding:0;
+    display:grid; place-items:center; background:var(--cream); color:#17140f; box-shadow:0 4px 14px rgba(0,0,0,.28);
+    opacity:0; transform:scale(.6); pointer-events:none; transition:opacity .18s, transform .3s var(--spring);}
+  .send svg{width:18px; height:18px;}
+  .capture.has .send{opacity:1; transform:none; pointer-events:auto;}
+  .send:active{transform:scale(.88) !important;}
+  .send.pop{animation:sendpop .35s var(--spring);}
+  @keyframes sendpop{0%{transform:scale(.85);} 60%{transform:translateY(-3px) scale(1.06);} 100%{transform:none;}}
+  .capture.has textarea{padding-right:44px;}
+  :root[data-theme=light] .send{color:#fff;}
   .capture textarea{
     width:100%; background:none; border:none; color:var(--text); font-family:var(--sans);
     font-size:17px; line-height:1.45; resize:none; padding:1px 0 10px; min-height:26px;
@@ -151,6 +162,7 @@
   .lists .due{padding:7px 12px !important; min-height:0 !important; margin-bottom:8px !important; font-size:13.5px !important;}
   .lists .capture{padding:8px 12px 0 !important; min-height:0 !important;}
   .lists #cap{height:22px !important; min-height:0 !important;}
+  .lists .send{top:4px; right:6px; width:32px; height:32px;}
   .lists .kindbar .chip{padding:5px 12px !important; font-size:13.5px !important;}
   .lists .gcard .note{padding:9px 13px !important; gap:11px !important;}
   .lists .gcard .tick{width:22px !important; height:22px !important;}
@@ -1194,6 +1206,7 @@
 
   <div class="capture" id="capture">
     <textarea id="cap" rows="1" placeholder="What's on your mind?" enterkeyhint="done"></textarea>
+    <button class="send" id="add" data-keepkb aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
     <div class="understood" id="und">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
       <span id="und-t"></span>
@@ -2926,7 +2939,7 @@ function paintTypes(){
     return '<button class="chip'+(on?' on':'')+'" data-t="'+t+'"'+(on?' style="background:'+typeColour(t)+'"':'')+'>'+
       typeName(t).replace(/s$/,'')+'</button>';
   }).join('');
-  if(locked && picked !== 'idea' && !(asking && kindsFor(picked).length)) h += '<span style="font-size:13px; color:var(--text3); font-weight:600;">Adds to '+TYPES[picked].name+'</span>';
+  if(locked && picked !== 'idea' && !kindsFor(picked).length) h += '<span style="font-size:13px; color:var(--text3); font-weight:600; white-space:nowrap;">Adds to '+TYPES[picked].name+'</span>';
   if(kindsFor(picked).length){
     h += kindsFor(picked).map(k=>{
       const on = k === pickedKind;
@@ -2935,7 +2948,6 @@ function paintTypes(){
     }).join('');
   }
   if(asking && kindsFor(picked).length) h = '<span class="askk">Which one? Tap to add</span>' + h;
-  h += '<button class="add" id="add">Add</button>';
   $('types').innerHTML = h;
   $('types').classList.toggle('asking', !!(asking && kindsFor(picked).length));
   $('types').querySelectorAll('[data-t]').forEach(b=> b.onclick = ()=>{
@@ -2953,12 +2965,26 @@ function paintTypes(){
       feel('select'); paintTypes();
     };
   });
-  $('add').onclick = addFromBox;
   syncAdd();
 }
 // The Add button never greys out: talk-to-text can fill the box without telling us,
 // so Add always reads the box itself when tapped.
 function syncAdd(){ const has = !!$('cap').value.trim(); const b = $('add'); if(b) b.disabled = false; $('capture').classList.toggle('has', has); }
+$('add').onclick = ()=>{ const b = $('add'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); addFromBox(); };
+
+// v48: keep the keyboard up. With text in a box, tapping a category, subcategory or filter chip
+// (or the Add button) must not drop the keyboard — so you can keep typing or hit Done.
+const KEEP_KB = '#types button, #kindbar button, #add, [data-keepkb], #typegrid button';
+let keepKbFor = null;
+['pointerdown','mousedown'].forEach(ev=> document.addEventListener(ev, e=>{
+  const a = document.activeElement;
+  if((a === $('cap') || a === hcap) && a.value.trim() && e.target.closest && e.target.closest(KEEP_KB)){ e.preventDefault(); keepKbFor = a; }
+}, true));
+document.addEventListener('click', ()=>{
+  const a = keepKbFor; keepKbFor = null;
+  // Still on the same screen and the box is still showing? Put the cursor back (same tap, so iPhone allows it).
+  if(a && a.isConnected && a.offsetParent !== null && document.activeElement !== a) try{ a.focus({preventScroll:true}); }catch(_){}
+});
 
 // "Buy again" — things you have bought before, one tap to add back.
 function paintAgain(){
@@ -5981,7 +6007,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v47';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v48';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{

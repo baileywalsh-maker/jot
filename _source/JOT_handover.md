@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v47.** The version lives on line 1 of `sw.js` as
+**Current version: v48.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -295,3 +295,7 @@ Tests: `upgrade` suite (28) + checklist/notes checks in `hours`. Full run: 335 p
   `dueView` (`openDue`/`closeDue`, `dueNotes`, `dueHTML`, `body.dueview` hides tabs/add bar/banner/foot): progress card ("1 of 5 done"),
   Late, Today and Done today across every list; "All clear for today" when everything's ticked. Back returns to the list you came from;
   any tab or the Lists button leaves it. The due/late counts on home's date line open it too. Tests: `due` suite.
+- v48 (11 Dec): **typing fixes.** The Add button used to sit at the end of the scrolling chip row and got pushed off-screen
+  by subcategory chips — now a round ↑ button (`#add.send`) fixed at the right of the box, shown whenever there's text.
+  Keyboard stays up: with text in `cap`/`hcap`, taps on `#types`, `#kindbar`, `#add`, `#typegrid` chips preventDefault on
+  pointer/mousedown (`KEEP_KB`) and refocus the box in the same tap. So you can add several in a row. Tests: `keyboard` suite.

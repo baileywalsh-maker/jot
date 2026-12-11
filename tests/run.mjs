@@ -1395,6 +1395,49 @@ SUITES.due = async () => {
   await o.ctx.close();
 };
 
+// v48: Add button always in view, and the keyboard stays up while picking chips
+SUITES.keyboard = async () => {
+  const o = await open({ kinds: { todo: ['Errand', 'Home', 'Admin', 'Garden', 'Car', 'Money'] }, notes: [] });
+  const { pg, q, errs, saved } = o;
+  await q(() => showLists('todo')); await pg.waitForTimeout(400);
+  await pg.click('#cap'); await pg.keyboard.type('book mot');
+  await pg.waitForTimeout(400);
+  const ab = await q(() => { const b = document.getElementById('add').getBoundingClientRect(), c = document.getElementById('capture').getBoundingClientRect();
+    return [getComputedStyle(document.getElementById('add')).opacity, b.left, b.right, c.left, c.right, innerWidth, b.width].map(x => Math.round(Number(x) * 100) / 100).join(','); });
+  const [op, bl, br, cl, cr, iw, bw] = ab.split(',').map(Number);
+  ok(op === 1 && bw > 20 && bl >= cl && br <= cr && br <= iw, 'Add button is always in view, even with 6 subcategories (' + ab + ')');
+  await pg.click('#kindbar [data-kf="Car"]'); await pg.waitForTimeout(200);
+  ok(await q(() => document.activeElement === document.getElementById('cap') && document.getElementById('cap').value === 'book mot'), 'Tapping a subcategory filter keeps the keyboard and the text');
+  await pg.click('#add'); await pg.waitForTimeout(300);
+  const n1 = (await saved()).find(n => n.text === 'book mot');
+  ok(n1 && JSON.stringify(n1.kinds) === '["Car"]', 'Add button saves it into that subcategory');
+  ok(await q(() => document.activeElement === document.getElementById('cap')), 'Keyboard stays up for the next one');
+  await pg.keyboard.type('pay council tax');
+  await pg.click('#kindbar [data-kf=""]'); await pg.waitForTimeout(200);
+  ok(await q(() => document.getElementById('types').classList.contains('asking') || document.activeElement === document.getElementById('cap')), 'Back on All: still typing');
+  await pg.click('#types [data-k="Money"]'); await pg.waitForTimeout(200);
+  ok(await q(() => document.activeElement === document.getElementById('cap')), 'Picking a subcategory chip keeps the keyboard');
+  await pg.click('#add'); await pg.waitForTimeout(300);
+  const n2 = (await saved()).find(n => n.text === 'pay council tax');
+  ok(n2 && JSON.stringify(n2.kinds) === '["Money"]', 'Saved into the picked subcategory');
+  ok(await q(() => document.activeElement === document.getElementById('cap')), 'Keyboard still up after adding');
+  // empty box: tapping a filter is just a filter (keyboard not forced)
+  await q(() => document.getElementById('cap').blur());
+  await pg.click('#kindbar [data-kf="Home"]'); await pg.waitForTimeout(200);
+  ok(await q(() => document.activeElement !== document.getElementById('cap')), 'Empty box: filters don\'t pop the keyboard up');
+  // home: type, tap To-do -> it asks which one with the keyboard still up
+  await q(() => showHome()); await pg.waitForTimeout(400);
+  await pg.click('#hcap'); await pg.keyboard.type('renew insurance');
+  await pg.click('#typegrid [data-home="todo"]');
+  await pg.waitForTimeout(250);
+  ok(await q(() => document.activeElement === document.getElementById('hcap') && !!document.querySelector('#typegrid [data-kind="Car"]')), 'Home: picking a category keeps the keyboard while it asks which one');
+  await pg.click('#typegrid [data-kind="Car"]'); await pg.waitForTimeout(150);
+  await pg.click('#typegrid [data-add]'); await pg.waitForTimeout(300);
+  ok(JSON.stringify(((await saved()).find(n => n.text === 'renew insurance') || {}).kinds) === '["Car"]' && await q(() => document.activeElement === document.getElementById('hcap')), 'Home: saved to To-do › Car, keyboard ready for the next one');
+  ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
+  await o.ctx.close();
+};
+
 for (const [name, fn] of Object.entries(SUITES)) {
   if (ONLY.length && !ONLY.includes(name)) continue;
   console.log('\n' + name);

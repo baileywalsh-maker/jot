@@ -175,6 +175,8 @@ Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
 
+- **v48 (11 Dec):** typing fixes only — round Add button always in view in the list add bar, and the keyboard stays up while picking categories/subcategories. No data or sync change.
+
 - **v47 (11 Dec):** new **Due today** page (tap the red banner in Lists, or the due/late counts on home): late, today and done-today notes across every list. Display only — no data or sync change.
 
 - **v46 (3 Dec):** new optional note field **`ord`** (number): Bailey's own order inside a list (drag to reorder).
