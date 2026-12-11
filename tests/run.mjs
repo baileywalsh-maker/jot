@@ -1360,6 +1360,41 @@ SUITES.upgrade = async () => {
   await o.ctx.close();
 };
 
+// v47: tapping the due banner opens a Due today page
+SUITES.due = async () => {
+  const d0 = new Date(), ymdL = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const t = ymdL(d0), y = ymdL(new Date(d0.getTime() - 2 * 86400000)), tm = ymdL(new Date(d0.getTime() + 86400000));
+  const o = await open({ kinds: KINDS, prefs: { lastBackup: t }, notes: [
+    { id: 'l', text: 'Book dentist', type: 'todo', kinds: ['Errand'], due: y, done: false, ts: 1 },
+    { id: 'n', text: 'Renew passport', type: 'todo', kinds: ['Errand'], due: t, done: false, ts: 2 },
+    { id: 'r', text: 'Mum birthday', type: 'remember', due: t, done: false, ts: 3 },
+    { id: 'f', text: 'Pay rent', type: 'todo', kinds: ['Home'], due: tm, done: false, ts: 4 },
+    { id: 'x', text: 'No date', type: 'todo', kinds: ['Home'], done: false, ts: 5 } ] });
+  const { pg, q, errs } = o;
+  await q(() => showLists('todo')); await pg.waitForTimeout(300);
+  ok(await q(() => document.getElementById('due').classList.contains('on')), 'Banner shows in Lists');
+  await q(() => document.getElementById('due').click()); await pg.waitForTimeout(300);
+  ok(await q(() => dueView && document.getElementById('lt-h').textContent === 'Due today'), 'Tapping the banner opens "Due today"');
+  const ids = await q(() => [...document.querySelectorAll('#list .row')].map(r => r.dataset.id).join(''));
+  ok(ids === 'lnr' || ids === 'lrn', 'Shows late first, then everything due today, across lists — nothing else (' + ids + ')');
+  ok(await q(() => getComputedStyle(document.getElementById('tabs')).display === 'none' && getComputedStyle(document.getElementById('due')).display === 'none'), 'Tabs, add bar and banner hide on the page');
+  ok(await q(() => /0 of 3 done/.test(document.querySelector('.dv-hero').textContent)), 'Progress: 0 of 3 done');
+  await q(() => toggleTick('n')); await pg.waitForTimeout(250);
+  ok(await q(() => /1 of 3 done/.test(document.querySelector('.dv-hero').textContent) && !!document.querySelector('.row[data-id="n"]')), 'Ticking one updates progress and keeps it under "Done today"');
+  await q(() => { toggleTick('l'); toggleTick('r'); }); await pg.waitForTimeout(250);
+  ok(await q(() => !!document.querySelector('.dv-clear') && /All clear/.test(document.getElementById('list').textContent)), 'All ticked: "All clear for today"');
+  await q(() => document.getElementById('b-back').click()); await pg.waitForTimeout(250);
+  ok(await q(() => !dueView && document.body.classList.contains('in-lists') && tab === 'todo'), 'Back returns to the list you came from');
+  await q(() => { notes.find(n => n.id === 'r').done = false; lsSet(K.notes, notes); showHome(); }); await pg.waitForTimeout(400);
+  ok(await q(() => document.getElementById('h-date').classList.contains('tap')), 'Home date line counts are tappable');
+  await q(() => document.getElementById('h-date').click()); await pg.waitForTimeout(400);
+  ok(await q(() => dueView && document.body.classList.contains('in-lists')), 'Tapping them on home opens Due today');
+  await q(() => document.querySelector('#tabs [data-tab]').click()); await pg.waitForTimeout(200);
+  ok(await q(() => !dueView && !document.body.classList.contains('dueview')), 'Picking a tab leaves the page');
+  ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
+  await o.ctx.close();
+};
+
 for (const [name, fn] of Object.entries(SUITES)) {
   if (ONLY.length && !ONLY.includes(name)) continue;
   console.log('\n' + name);

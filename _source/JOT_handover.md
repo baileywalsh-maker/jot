@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v46.** The version lives on line 1 of `sw.js` as
+**Current version: v47.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -291,3 +291,7 @@ Bailey's phone. Same pattern, separate private repos.
 9. **Accent colour** (`prefs.accent`, `ACCENTS`, `applyAccent`): Settings › Look. Sand (default) / Sage / Sky / Rose / Amber / Lilac;
    overrides `--cream`, with a deeper shade in light mode. The home-screen icon itself can't change (iPhone limit).
 Tests: `upgrade` suite (28) + checklist/notes checks in `hours`. Full run: 335 passed.
+- v47 (11 Dec): **Due today page.** The red banner in Lists used to just jump to "All lists" (felt like nothing happened). Now it opens
+  `dueView` (`openDue`/`closeDue`, `dueNotes`, `dueHTML`, `body.dueview` hides tabs/add bar/banner/foot): progress card ("1 of 5 done"),
+  Late, Today and Done today across every list; "All clear for today" when everything's ticked. Back returns to the list you came from;
+  any tab or the Lists button leaves it. The due/late counts on home's date line open it too. Tests: `due` suite.

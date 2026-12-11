@@ -744,6 +744,19 @@
   .ck-head{display:flex; align-items:baseline; justify-content:space-between;} .ck-head small{font-size:12.5px; color:var(--text3); font-weight:700;}
   .ck .li{padding:12px 0 2px; box-shadow:none;}
   .ck-ro .ck-tick{pointer-events:none;}
+  /* ---- v47: Due today page ---- */
+  body.dueview #tabs, body.dueview #capture, body.dueview #kindbar, body.dueview #due, body.dueview #foot, body.dueview #search{display:none !important;}
+  .dv-hero{margin:4px 0 18px; padding:16px 18px 15px; border-radius:22px; background:linear-gradient(135deg, color-mix(in srgb, var(--cream) 16%, var(--card)), var(--card) 75%); border:1px solid var(--line);}
+  .dv-hero small{display:block; font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--text3);}
+  .dv-hero b{display:block; font-family:var(--round); font-size:26px; line-height:1.15; margin:5px 0 11px; font-variant-numeric:tabular-nums;}
+  .dv-hero b em{font-style:normal; color:var(--text3); font-size:17px; font-weight:700;}
+  .dv-bar{height:7px; border-radius:99px; background:var(--card3); overflow:hidden;}
+  .dv-bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg, color-mix(in srgb, var(--ok) 60%, transparent), var(--ok)); transition:width .6s var(--ease);}
+  .dv-clear{text-align:center; padding:54px 20px 20px;}
+  .dv-clear .ok{width:72px; height:72px; margin:0 auto 16px; border-radius:24px; display:grid; place-items:center; color:var(--ok); background:color-mix(in srgb, var(--ok) 14%, transparent); border:1px solid color-mix(in srgb, var(--ok) 28%, transparent); animation:pop .5s var(--spring);}
+  .dv-clear .ok svg{width:32px; height:32px;}
+  .dv-clear b{display:block; font-family:var(--round); font-size:22px;} .dv-clear span{display:block; margin-top:6px; color:var(--text3); font-size:14.5px;}
+  #h-date.tap{cursor:pointer;}
   /* ---- v46: the upgrade ---- */
   /* time-of-day glow behind home */
   body:not(.in-lists){background-repeat:no-repeat; background-size:100% 520px; background-position:top center;}
@@ -2992,7 +3005,7 @@ function paintTabs(){
   $('tabs').innerHTML = h;
   $('tabs').querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=>{
     if(tab === b.dataset.tab) return;
-    feel('tap'); tab = b.dataset.tab; kindFilter = null; asking = false; render();
+    feel('tap'); closeDue(); tab = b.dataset.tab; kindFilter = null; asking = false; render();
     window.scrollTo({top:0, behavior:'smooth'});
   });
 }
@@ -3169,9 +3182,9 @@ function render(){
   paintHome();
   paintTodayWork();
   // list title + dock state
-  $('lt-h').textContent = (searching && query) ? 'Search' : (tab === 'all' ? 'All lists' : typeName(tab));
-  { const c = tab === 'all' ? notes.filter(isOpen).length : notes.filter(n=>n.type===tab && isOpen(n)).length;
-    $('lt-n').textContent = c ? c+' open' : ''; }
+  $('lt-h').textContent = dueView ? 'Due today' : (searching && query) ? 'Search' : (tab === 'all' ? 'All lists' : typeName(tab));
+  { const c = dueView ? dueNotes().left.length : tab === 'all' ? notes.filter(isOpen).length : notes.filter(n=>n.type===tab && isOpen(n)).length;
+    $('lt-n').textContent = c ? c+(dueView ? ' left' : ' open') : ''; }
   dockState();
   $('cap').placeholder = (tab !== 'all' && TYPES[tab]) ? 'Add to '+typeName(tab)+'…' : "What's on your mind?";
   paintTypes(); paintTabs(); paintAgain(); paintKindBar();
@@ -3201,7 +3214,9 @@ function render(){
   }
 
   let h = '';
-  if(!vis.length){
+  if(dueView){
+    h = dueHTML();
+  } else if(!vis.length){
     h = '<div class="empty">'+emptyState()+'</div>';
   } else if(tab === 'idea' && !(searching && query)){
     const live = sortNotes(vis.filter(n=>!isApplied(n)));
@@ -3273,6 +3288,29 @@ function render(){
   wire();
 }
 
+// Everything late or due today, plus what you've ticked off today (so you see progress).
+function dueNotes(){
+  const t0 = today();
+  const left = notes.filter(n=>!n.done && n.due && n.due <= t0);
+  const doneToday = notes.filter(n=>n.done && n.due && n.due <= t0 && n.doneAt && ymd(new Date(n.doneAt)) === t0);
+  return {t0, left, late:left.filter(n=>n.due < t0).sort((a,b)=> a.due < b.due ? -1 : a.due > b.due ? 1 : 0),
+    now:sortNotes(left.filter(n=>n.due === t0)), doneToday};
+}
+function dueHTML(){
+  const d = dueNotes(), total = d.left.length + d.doneToday.length;
+  const day = new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long'});
+  if(!d.left.length){
+    return '<div class="dv-clear"><div class="ok">'+ICON.check+'</div><b>All clear for today</b><span>'+
+      (d.doneToday.length ? d.doneToday.length+' ticked off · nice work' : 'Nothing late, nothing due')+'</span></div>'+
+      (d.doneToday.length ? '<div class="group"><div class="gh"><span class="sw" style="background:var(--ok)"></span>Done today<span class="n">'+d.doneToday.length+'</span></div>'+gcard(d.doneToday.map(noteRow).join(''))+'</div>' : '');
+  }
+  let h = '<div class="dv-hero"><small>'+esc(day)+'</small><b>'+d.doneToday.length+' <em>of</em> '+total+' <em>done</em></b>'+
+    '<div class="dv-bar"><i style="width:'+Math.round(d.doneToday.length/total*100)+'%"></i></div></div>';
+  if(d.late.length) h += '<div class="group"><div class="gh"><span class="sw" style="background:var(--late)"></span>Late<span class="n">'+d.late.length+'</span></div>'+gcard(d.late.map(noteRow).join(''))+'</div>';
+  if(d.now.length) h += '<div class="group"><div class="gh"><span class="sw" style="background:var(--cream)"></span>Today<span class="n">'+d.now.length+'</span></div>'+gcard(d.now.map(noteRow).join(''))+'</div>';
+  if(d.doneToday.length) h += '<div class="group"><div class="gh"><span class="sw" style="background:var(--ok)"></span>Done today<span class="n">'+d.doneToday.length+'</span></div>'+gcard(d.doneToday.map(noteRow).join(''))+'</div>';
+  return h;
+}
 function emptyState(){
   const tc = (tab !== 'all' && TYPES[tab]) ? typeColour(tab) : 'var(--cream)';
   const ic = (searching && query) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
@@ -3427,6 +3465,7 @@ function paintGreet(now){
   $('h-date').innerHTML = esc(DAYS[now.getDay()]+' '+now.getDate()+' '+
     ['January','February','March','April','May','June','July','August','September','October','November','December'][now.getMonth()])+
     (dueN ? ' · <b>'+dueN+' due today</b>' : '')+(lateN ? ' · <b class="late">'+lateN+' late</b>' : '');
+  $('h-date').classList.toggle('tap', !!(dueN || lateN));
 }
 function paintHome(){
   const now = new Date();
@@ -4485,9 +4524,19 @@ function openExport(scope){
 // ------------------------------------------------------------------
 // Moving between the two screens
 // ------------------------------------------------------------------
+// v47: Due today page (tap the red banner in Lists, or the counts on home)
+let dueView = false;
+function openDue(){
+  feel('tap'); sfx('open');
+  dueView = true; document.body.classList.add('dueview');
+  searching = false; query = ''; kindFilter = null; asking = false;
+  if(!document.body.classList.contains('in-lists')) showLists();
+  else { render(); window.scrollTo(0, 0); }
+}
+function closeDue(){ dueView = false; document.body.classList.remove('dueview'); }
 function showLists(t){
   plainNav();
-  if(t) tab = t;
+  if(t){ tab = t; closeDue(); }
   searching = false; query = '';
   document.body.classList.add('in-lists');
   try{ if(!history.state || history.state.v !== 'lists') history.pushState({v:'lists'}, ''); }catch(e){}
@@ -4497,7 +4546,7 @@ function showLists(t){
 function showHome(){
   const back = heroType && document.body.classList.contains('in-lists') ? heroType : null;
   heroType = null;
-  const go = ()=>{ plainNav(); document.body.classList.remove('in-lists'); render(); window.scrollTo(0, 0); };
+  const go = ()=>{ plainNav(); closeDue(); document.body.classList.remove('in-lists'); render(); window.scrollTo(0, 0); };
   if(back) morph(go, document.querySelector('#lists .top'), ()=> document.querySelector('#home [data-home="'+back+'"]'));
   else go();
 }
@@ -5702,7 +5751,7 @@ cap.addEventListener('focus', ()=>{ $('capture').classList.add('focus'); clearIn
 cap.addEventListener('blur',  ()=>{ $('capture').classList.remove('focus'); capCheck(); clearInterval(capWatch); });
 
 // ---------- search ----------
-$('b-back').onclick = ()=>{ feel('tap'); try{ history.back(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('in-lists')) showHome(); }, 60); };
+$('b-back').onclick = ()=>{ if(dueView){ feel('tap'); sfx('close'); closeDue(); render(); window.scrollTo(0, 0); return; } feel('tap'); try{ history.back(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('in-lists')) showHome(); }, 60); };
 $('summary').onclick = ()=>{ feel('tap'); showLists('all'); };
 $('h-more').onclick = ()=>{ feel('tap'); paintMore(); openSheet('more'); };
 $('h-backup').onclick = ()=>{ feel('tap'); backUp(); };
@@ -5767,6 +5816,7 @@ $('d-lists').onclick = ()=>{
   feel('tap');
   if(inHours()){ leaveHours(); if(!document.body.classList.contains('in-lists')){ showLists('all'); return; } }
   if(!document.body.classList.contains('in-lists')){ showLists('all'); return; }
+  if(dueView) closeDue();
   if(searching){ searching = false; query = ''; $('q').value = ''; }
   render(); window.scrollTo({top:0, behavior:'smooth'});
 };
@@ -5786,11 +5836,8 @@ const isField = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT
 document.addEventListener('focusin', e=>{ if(isField(e.target)) document.body.classList.add('kbd'); });
 document.addEventListener('focusout', ()=> setTimeout(()=>{ if(!isField(document.activeElement)) document.body.classList.remove('kbd'); }, 50));
 
-$('due').onclick = ()=>{
-  feel('tap'); tab = 'all'; showDone = false; searching = false; query = ''; render();
-  const first = document.querySelector('.note.late');
-  if(first) first.scrollIntoView({behavior:'smooth', block:'center'});
-};
+$('due').onclick = openDue;
+$('h-date').onclick = ()=>{ if($('h-date').classList.contains('tap')) openDue(); };
 
 // Hairline under the header once content scrolls beneath it.
 window.addEventListener('scroll', ()=> $('top').classList.toggle('scrolled', window.scrollY > 4), {passive:true});
@@ -5934,7 +5981,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v46';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v47';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{

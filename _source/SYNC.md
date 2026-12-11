@@ -175,6 +175,8 @@ Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
 
+- **v47 (11 Dec):** new **Due today** page (tap the red banner in Lists, or the due/late counts on home): late, today and done-today notes across every list. Display only — no data or sync change.
+
 - **v46 (3 Dec):** new optional note field **`ord`** (number): Bailey's own order inside a list (drag to reorder).
   Lower = higher up; notes without `ord` sit above ordered ones. Muse: leave `ord` alone, and don't set it on new
   notes. Shifts (phone + `jot-copy.json` only, never in `jot-sync.json`) gained `checks` ([{t, done}]),
