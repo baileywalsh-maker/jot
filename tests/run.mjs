@@ -951,7 +951,7 @@ const SUITES = {
     // Off by default: Settings shows the sync section, switched off.
     let o = await openSync({ notes: [local1], prefs: { lastBackup: today } });
     await o.pg.click('#h-more'); await o.pg.waitForTimeout(400);
-    ok(await o.q(() => !!document.getElementById('t-sync')), 'Settings has a Sync with Muse switch');
+    ok(await o.q(() => !!document.getElementById('t-sync')), 'Settings has a Sync switch');
     ok(await o.q(() => !document.getElementById('t-sync').checked), 'Sync is off by default');
     ok(await o.q(() => document.getElementById('sync-state').textContent.indexOf('Off') === 0), 'Status says Off');
     ok(await o.q(() => document.getElementById('sync-setup').style.display === 'none'), 'Token box hidden while off');
@@ -1031,7 +1031,12 @@ const SUITES = {
     ok(gh.copy && !gh.copy.vault && JSON.stringify(gh.copy).indexOf('12345678') < 0 && JSON.stringify(gh.copy).indexOf('test-token') < 0, 'Copy never holds the locked section, bank details or the token');
     ok(gh.copyAuth === 'Bearer test-token', 'Copy goes to the private repo with the sync token');
     ok(await o.q(t => prefs.lastCopy === t, today), 'Copy date is remembered');
-    ok(await o.q(() => cloudCopy()) === false, 'Only one copy a day');
+    ok(await o.q(() => cloudCopy()) === false, 'Nothing changed: no new copy');
+    gh.copy = null;
+    ok(await o.q(() => { shifts[0].end = '23:00'; return cloudCopy(); }) === true && gh.copy && gh.copy.shifts[0].end === '23:00', 'A change to hours: the copy is refreshed');
+    ok(await o.q(() => !/Muse/.test(document.getElementById('more').textContent)), 'Settings just says Sync (no Muse)');
+    await o.q(() => paintSync());
+    ok(await o.q(() => document.querySelectorAll('#sync-what .sy-row').length === 3 && /Hours, jobs/.test(document.getElementById('sync-what').textContent)), 'Sync card shows what is synced and what stays on the phone');
     ok(await o.q(() => lastSafeCopy() === prefs.lastBackup), 'With something locked, only a Files backup counts as backed up');
     await o.q(() => { localStorage.removeItem('jot:vault'); render(); });
     ok(await o.q(t => lastSafeCopy() === t && !document.getElementById('h-backup').classList.contains('on'), today), 'Nothing locked: today\'s copy counts, backup warning goes');

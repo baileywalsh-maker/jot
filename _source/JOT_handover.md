@@ -17,7 +17,7 @@ Add file → Upload files → drag everything in → Commit (see `UPDATING.md`).
 No commands, no build. Data lives on the phone, so updating never touches it.
 Moving to a new address = back up on the old one, restore on the new one.
 
-**Current version: v48.** The version lives on line 1 of `sw.js` as
+**Current version: v49.** The version lives on line 1 of `sw.js` as
 `const CACHE = 'jot-vNN'`.
 
 I also have other apps built the same way (COACH, Ledger). Same rules apply.
@@ -299,3 +299,7 @@ Tests: `upgrade` suite (28) + checklist/notes checks in `hours`. Full run: 335 p
   by subcategory chips — now a round ↑ button (`#add.send`) fixed at the right of the box, shown whenever there's text.
   Keyboard stays up: with text in `cap`/`hcap`, taps on `#types`, `#kindbar`, `#add`, `#typegrid` chips preventDefault on
   pointer/mousedown (`KEEP_KB`) and refocus the box in the same tap. So you can add several in a row. Tests: `keyboard` suite.
+- v49 (12 Dec): **Sync, not "Sync with Muse".** Bailey uses Muse less than planned, so sync is presented as general syncing
+  (Settings › Sync, cloud icon goes green when working). The card lists what's covered: Notes (live, both ways), Hours/jobs/
+  timesheets (copy saved after every change — `copyHash`, `copySoon` from `saveHours`, `prefs.lastCopyAt`), and what stays on
+  the phone (locked section, bank details, token). No "Muse" anywhere on screen. Same private repo and file format.

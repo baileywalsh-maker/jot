@@ -769,6 +769,17 @@
   .dv-clear .ok svg{width:32px; height:32px;}
   .dv-clear b{display:block; font-family:var(--round); font-size:22px;} .dv-clear span{display:block; margin-top:6px; color:var(--text3); font-size:14.5px;}
   #h-date.tap{cursor:pointer;}
+  /* v49: sync card */
+  .sy-ico{width:34px; height:34px; border-radius:11px; flex-shrink:0; margin-right:12px; display:grid; place-items:center; color:var(--text3); background:var(--card2); transition:color .25s, background .25s;}
+  .sy-ico svg{width:19px; height:19px;}
+  .sy-ico.on{color:var(--ok); background:color-mix(in srgb, var(--ok) 15%, transparent);}
+  .sy-ico.bad{color:var(--late); background:color-mix(in srgb, var(--late) 15%, transparent);}
+  .sy-row{display:flex; align-items:center; gap:12px; padding:11px 14px 11px 60px; box-shadow:inset 0 1px 0 var(--line); font-size:15px;}
+  .sy-tk{width:20px; height:20px; border-radius:50%; display:grid; place-items:center; flex-shrink:0; color:var(--text3); background:var(--card2); margin-left:-34px;}
+  .sy-tk svg{width:12px; height:12px;}
+  .sy-row.ok .sy-tk{color:#0f1a12; background:var(--ok);}
+  .sy-row.never{color:var(--text2);}
+  .sy-row .small{font-size:13px; color:var(--text3); margin-top:2px; line-height:1.35;}
   /* ---- v46: the upgrade ---- */
   /* time-of-day glow behind home */
   body:not(.in-lists){background-repeat:no-repeat; background-size:100% 520px; background-position:top center;}
@@ -1377,16 +1388,18 @@
   <button class="btn soft" id="open-export">Export notes</button>
 
   <label class="lab">Keep it safe</label>
-  <p class="sub" style="margin-bottom:0;">Everything lives only on this phone, unless you switch on Sync with Muse below. Tap <b>Back up to Files</b>, choose <b>Save to Files</b>, pick the same folder each time and tap <b>Replace</b>. Then there is only ever one up-to-date copy.</p>
+  <p class="sub" style="margin-bottom:0;">Everything lives only on this phone, unless you switch on Sync below. Tap <b>Back up to Files</b>, choose <b>Save to Files</b>, pick the same folder each time and tap <b>Replace</b>. Then there is only ever one up-to-date copy.</p>
   <div class="grid2">
     <button class="btn soft" id="bk">Back up to Files</button>
     <button class="btn soft" id="rs">Restore</button>
   </div>
 
-  <label class="lab">Sync with Muse</label>
-  <p class="sub" style="margin-top:0;">Let Muse add or delete notes for you. Off until you switch it on. Notes sync to a private place only you and Muse can see — never to this public app. Locked notes, hours and invoices never sync.</p>
-  <div class="card">
-    <div class="li"><div class="grow">Sync with Muse<div class="small" id="sync-state">Off</div></div><label class="toggle"><input type="checkbox" id="t-sync"><span></span></label></div>
+  <label class="lab">Sync</label>
+  <p class="sub" style="margin-top:0;">Keeps a private, live copy of Jot off this phone — safe if the phone is lost, and the same on anything you connect to it. It lives in your own private store, never in this public app.</p>
+  <div class="card sync-card">
+    <div class="li"><span class="sy-ico" id="sy-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1 .5 7.97"/><path d="M12 12v7m0-7l-2.6 2.6M12 12l2.6 2.6"/></svg></span>
+      <div class="grow">Sync<div class="small" id="sync-state">Off</div></div><label class="toggle"><input type="checkbox" id="t-sync"><span></span></label></div>
+    <div id="sync-what"></div>
   </div>
   <div id="sync-setup" style="display:none;">
     <label class="lab">Sync token</label>
@@ -1799,7 +1812,7 @@ let jobs = lsGet(K_JOBS, []);     if(!Array.isArray(jobs)) jobs = [];
 let shifts = lsGet(K_SHIFTS, []); if(!Array.isArray(shifts)) shifts = [];
 let sheets = lsGet(K_SHEETS, []); if(!Array.isArray(sheets)) sheets = [];
 const JOB_COLOURS = ['#7fb4e0','#e0a458','#8fbf9a','#c98fb3','#a98fe0','#e08f8f'];
-function saveHours(){ lsSet(K_JOBS, jobs); lsSet(K_SHIFTS, shifts); lsSet(K_SHEETS, sheets); }
+function saveHours(){ lsSet(K_JOBS, jobs); lsSet(K_SHIFTS, shifts); lsSet(K_SHEETS, sheets); try{ copySoon(); }catch(e){} }
 const jobOf = id => jobs.find(j=>j.id===id);
 const toMin = t => { const a = String(t||'0:0').split(':').map(Number); return (a[0]||0)*60 + (a[1]||0); };
 // A finish before the start means it ran past midnight.
@@ -5238,7 +5251,7 @@ function paintMore(){
   const txt = !last ? 'Never backed up' : d === 0 ? 'Backed up today' : d === 1 ? 'Backed up yesterday' : 'Last backup '+d+' days ago';
   const viaCopy = last && last === prefs.lastCopy && last !== prefs.lastBackup;
   el.innerHTML = '<span class="bkstate" style="color:'+col+'"><span class="d" style="background:'+col+'"></span>'+txt+(viaCopy ? ' (off-phone copy)' : '')+'</span>'+
-    (prefs.syncEnabled ? '<div class="small" style="margin-top:4px;">With sync on, Jot also keeps a daily off-phone copy of everything except the locked section and bank details.</div>' : '');
+    (prefs.syncEnabled ? '<div class="small" style="margin-top:4px;">Sync keeps everything except the locked section and bank details safe off the phone.</div>' : '');
 }
 $('b-more').onclick = ()=>{ feel('tap'); paintMore(); openSheet('more'); };
 $('t-sound').onchange = e=>{ prefs.sound = e.target.checked; lsSet(K.prefs,prefs); if(prefs.sound) sfx('select'); };
@@ -5592,7 +5605,7 @@ function syncLocalChanged(st){
 }
 function syncStatusText(){
   const st = syncState();
-  if(!prefs.syncEnabled) return 'Off — switch it on to let Muse help with your notes';
+  if(!prefs.syncEnabled) return 'Off — everything lives only on this phone';
   if(!syncToken()) return 'On, but no token yet — paste one below';
   if(st.lastError) return 'Last sync failed: ' + st.lastError;
   if(st.lastSync){
@@ -5602,9 +5615,20 @@ function syncStatusText(){
   }
   return 'On — not synced yet';
 }
+const SY_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const SY_NO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+function agoTxt(iso){ if(!iso) return ''; const d = Math.floor((Date.now() - new Date(iso).getTime())/60000);
+  return d < 1 ? 'just now' : d < 60 ? d+' min ago' : d < 1440 ? Math.floor(d/60)+'h ago' : Math.floor(d/1440)+'d ago'; }
 function paintSync(){
   const t = $('t-sync'); if(!t) return;
   t.checked = !!prefs.syncEnabled;
+  const on = !!(prefs.syncEnabled && syncToken()), st = syncState();
+  $('sy-ico').className = 'sy-ico' + (on ? (st.lastError ? ' bad' : ' on') : '');
+  const row = (ic, cls, a, b) => '<div class="sy-row'+cls+'"><span class="sy-tk">'+ic+'</span><div class="grow">'+a+'<div class="small">'+b+'</div></div></div>';
+  $('sync-what').innerHTML = !prefs.syncEnabled ? '' :
+    row(SY_OK, on && st.lastSync ? ' ok' : '', 'Notes', 'Live, both ways'+(st.lastSync ? ' · '+agoTxt(st.lastSync) : ''))+
+    row(SY_OK, on && prefs.lastCopyAt ? ' ok' : '', 'Hours, jobs & timesheets', 'Saved after every change'+(prefs.lastCopyAt ? ' · '+agoTxt(prefs.lastCopyAt) : ''))+
+    row(SY_NO, ' never', 'Stays on this phone', 'Locked section, bank details and your token');
   $('sync-setup').style.display = prefs.syncEnabled ? '' : 'none';
   const tok = $('sync-token'); if(tok && document.activeElement !== tok) tok.value = syncToken() || '';
   $('sync-state').textContent = syncStatusText();
@@ -5627,9 +5651,18 @@ function copyText(){
   return JSON.stringify(b);
 }
 let copyBusy = false;
+// v49: refreshed whenever the data in it changes (not just once a day).
+function copyHash(){
+  const t = JSON.stringify({notes, tags, kinds:kindMap, again, jobs, shifts, sheets, ct:prefs.customTypes||null, me:prefs.me||null, acc:prefs.accent||null, th:prefs.theme||null});
+  let h = 5381; for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return String(h >>> 0) + ':' + t.length;
+}
+let copyTimer = null;
+function copySoon(){ if(!prefs.syncEnabled || !syncToken()) return; clearTimeout(copyTimer); copyTimer = setTimeout(()=>cloudCopy(), 10000); }
 async function cloudCopy(force){
   if(copyBusy || !prefs.syncEnabled) return false;
-  if(!force && prefs.lastCopy === today()) return false;
+  const hNow = copyHash();
+  if(!force && prefs.copyHash === hNow) return false;
   const token = syncToken(); if(!token) return false;
   copyBusy = true;
   try{
@@ -5638,11 +5671,11 @@ async function cloudCopy(force){
     const g = await fetch(COPY_API, {headers:h, cache:'no-store'});
     if(g.ok){ const d = await g.json(); sha = d.sha || null; }
     else if(g.status !== 404) return false;
-    const body = {message:'Jot daily copy ' + today(), content:btoa(unescape(encodeURIComponent(copyText())))};
+    const body = {message:'Jot copy ' + today(), content:btoa(unescape(encodeURIComponent(copyText())))};
     if(sha) body.sha = sha;
     const r = await fetch(COPY_API, {method:'PUT', headers:{...h, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
     if(!r.ok) return false;
-    prefs.lastCopy = today(); lsSet(K.prefs, prefs);
+    prefs.lastCopy = today(); prefs.lastCopyAt = new Date().toISOString(); prefs.copyHash = hNow; lsSet(K.prefs, prefs); paintSync();
     if($('more') && $('more').classList.contains('on')) paintMore();
     render();
     return true;
@@ -5685,7 +5718,7 @@ async function syncNow(opts){
       const sha = await syncPut(token, local, null);
       const ns = {version:local.version, sha:sha, snapshot:syncSnapOf(local), lastSync:new Date().toISOString(), lastError:null, conflicts:[]};
       syncSaveState(ns); paintSync(); render();
-      if(!opts.quiet){ feel('done'); toast('Synced — ' + local.notes.length + ' notes now shared with Muse'); }
+      if(!opts.quiet){ feel('done'); toast('Synced — ' + local.notes.length + ' notes kept safe off this phone'); }
       setTimeout(()=>cloudCopy(), 1500);
       return {ok:true, pushed:local.notes.length, pulled:0, conflicts:[]};
     }
@@ -5722,7 +5755,7 @@ async function syncNow(opts){
     if(!opts.quiet){
       feel('done');
       toast(merged.conflicts.length ? 'Synced — kept the newer copy of ' + merged.conflicts.length + ' note' + (merged.conflicts.length > 1 ? 's' : '') + ' changed in both places'
-        : pulled > 0 ? 'Synced — ' + pulled + ' note' + (pulled > 1 ? 's' : '') + ' came in from Muse'
+        : pulled > 0 ? 'Synced — ' + pulled + ' note' + (pulled > 1 ? 's' : '') + ' came in'
         : 'Synced');
     }
     return {ok:true, pushed:localChanged ? 1 : 0, pulled:pulled, conflicts:merged.conflicts};
@@ -6007,7 +6040,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v48';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v49';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{
@@ -6032,7 +6065,7 @@ async function refreshNow(){
     let msg = v ? 'Up to date' : 'Offline — showing what\'s saved';
     if(prefs.syncEnabled && syncToken() && v){
       const r = await syncNow({quiet:true});
-      if(r && r.ok) msg = (r.pulled ? 'Synced · '+r.pulled+' new from Muse' : 'Synced · up to date');
+      if(r && r.ok) msg = (r.pulled ? 'Synced · '+r.pulled+' new' : 'Synced · up to date');
       else msg = 'Couldn\'t sync just now';
     }
     try{ pushUrlLoaded = null; await loadPushUrl(); if(prefs.pushHelper !== true) helperHere(); schedulePushSync(); }catch(e){}

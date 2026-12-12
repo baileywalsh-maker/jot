@@ -175,6 +175,10 @@ Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
 
+- **v49 (12 Dec):** the app now calls it just **Sync** (general syncing; Muse is one user of it). Nothing in
+  `jot-sync.json` changed. `jot-copy.json` is now refreshed within ~10s of any change to notes, hours, jobs or
+  timesheets (was once a day), so it's always current. New prefs: `lastCopyAt` (ISO time), `copyHash` (internal).
+
 - **v48 (11 Dec):** typing fixes only — round Add button always in view in the list add bar, and the keyboard stays up while picking categories/subcategories. No data or sync change.
 
 - **v47 (11 Dec):** new **Due today** page (tap the red banner in Lists, or the due/late counts on home): late, today and done-today notes across every list. Display only — no data or sync change.
