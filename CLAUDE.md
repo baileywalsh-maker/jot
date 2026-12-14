@@ -27,8 +27,8 @@ Read this first in any chat about Jot. The full handover is imported below.
 - No zip, no attachments needed: this repo *is* the current Jot.
 - Before every push: run `node tests/run.mjs`, add tests for anything new,
   and bump the version on line 1 of `sw.js` (`const CACHE = 'jot-vNN'`).
-- Commit message = the version, e.g. `v35`. Update `_source/JOT_handover.md`
-  in the same commit.
+- Commit message = the version, e.g. `v35`. Add the change notes to the top of
+  `_source/HISTORY.md` in the same commit (update `JOT_handover.md` only if the current state changed).
 - Rolling back = revert the last commit. Every version stays in the history.
 - This repo is **public**. Never commit keys, backups or personal notes.
 - Bailey only wants a short summary of changes + a visual when there is one.
