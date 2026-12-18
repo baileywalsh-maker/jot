@@ -43,6 +43,8 @@ jobs:
           [ -n "$URL" ] || fail "deployed but no workers.dev address"
           CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/")
           echo "$(date -u +%FT%TZ) ok: $URL (answers $CODE)" > $ST
+          # Live check: a full connect / allow / view / change / stop with throwaway keys (no real client touched).
+          if [ -f probe.mjs ]; then echo "--- live check" >> $ST; node probe.mjs "$URL" >> $ST 2>&1; fi
       - name: Save the result to the repo
         if: always()
         run: |
