@@ -1,11 +1,11 @@
-2026-12-18T11:34:04Z ok: https://coach-share.bailey-walsh.workers.dev (answers 200)
+2026-12-18T11:45:35Z ok: https://coach-share.bailey-walsh.workers.dev (answers 200)
 --- live check
-register: 200 {"code":"CC5827"}
+register: 200 {"code":"EG47YU"}
 view unknown code: 404 {"error":"no such code"}
 trainer request: 200 {"status":"pending"}
-client state: 200 {"trainer":null,"pending":{"name":"Probe","at":1797593645707},"notes":[],"edit":false,"queue":[],"v":"do-1"}
+client state: 200 {"trainer":null,"pending":{"name":"Probe","at":1797594336360},"notes":[],"edit":false,"queue":[],"v":"do-1"}
 client allow: 200 {"ok":true,"trainer":{"name":"Probe"}}
-trainer view: 200 {"status":"ok","at":null,"data":null,"notes":[],"edit":false,"queue":[],"seen":1797593645785,"v":"do-1"}
+trainer view: 200 {"status":"ok","at":null,"data":null,"notes":[],"edit":false,"queue":[],"seen":1797594336427,"v":"do-1"}
 client edit on: 200 {"ok":true,"edit":true}
-trainer change: 200 {"ok":true,"change":{"op":"add","d":"2026-12-18","entry":{"name":"Probe","meal":"Lunch"},"cid":"probe1","id":"mxswuea192fi","at":1797593646025,"by":"Probe"}}
+trainer change: 200 {"ok":true,"change":{"op":"add","d":"2026-12-18","entry":{"name":"Probe","meal":"Lunch"},"cid":"probe1","id":"mxsx977dmtlv","at":1797594336697,"by":"Probe"}}
 client stop: 200 {"ok":true}
