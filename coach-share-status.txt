@@ -1,12 +1,12 @@
-2026-12-18T12:03:01Z ok: https://coach-share.bailey-walsh.workers.dev (answers 200)
+2026-12-18T12:14:05Z ok: https://coach-share.bailey-walsh.workers.dev (answers 200)
 --- live check
-register: 200 {"code":"HVBV3X"}
+register: 200 {"code":"Q8RCFX"}
 view unknown code: 404 {"error":"no such code"}
 trainer request: 200 {"status":"pending"}
-client state: 200 {"trainer":null,"pending":{"name":"Probe","at":1797595382371},"notes":[],"edit":false,"queue":[],"v":"do-1"}
+client state: 200 {"trainer":null,"pending":{"name":"Probe","at":1797596045811},"notes":[],"edit":false,"queue":[],"v":"do-1"}
 client allow: 200 {"ok":true,"trainer":{"name":"Probe"}}
-trainer view: 200 {"status":"ok","at":null,"data":null,"notes":[],"edit":false,"queue":[],"seen":1797595382442,"v":"do-1"}
+trainer view: 200 {"status":"ok","at":null,"data":null,"notes":[],"edit":false,"queue":[],"seen":1797596045863,"v":"do-1"}
 client edit on: 200 {"ok":true,"edit":true}
-trainer change: 200 {"ok":true,"change":{"op":"add","d":"2026-12-18","entry":{"name":"Probe","meal":"Lunch"},"cid":"probe1","id":"mxsxvmc2sjcx","at":1797595382738,"by":"Probe"}}
+trainer change: 200 {"ok":true,"change":{"op":"add","d":"2026-12-18","entry":{"name":"Probe","meal":"Lunch"},"cid":"probe1","id":"mxsy9u5l0iaz","at":1797596046057,"by":"Probe"}}
 client stop: 200 {"ok":true}
-photos: 169/172 have a picture; none for: Clam, Sardines as food, Asparagus
+photos: 171/172 have a picture; none for: Asparagus as food
