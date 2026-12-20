@@ -5,7 +5,7 @@ only when you need the detail of an old change (grep for the version or function
 It also has the "Things that caught us out" list: skim that before touching storage,
 dates, the keyboard, the locked section or Face ID.
 
-Current version: **v49** (`sw.js` line 1 and `JOT_VERSION` in index.html: bump both).
+Current version: **v50** (`sw.js` line 1 and `JOT_VERSION` in index.html: bump both).
 
 ## What Jot is
 My quick-capture notes app plus work hours and timesheets. Personal use only. One
@@ -36,8 +36,9 @@ Live at https://baileywalsh-maker.github.io/jot/. Setup and how to ship: see `CL
   work days per job, month card. Employed jobs → timesheet (no rate); self-employed → invoice.
 - **Sync:** called just "Sync" in the app. Notes sync both ways with private repo `jot-sync`
   (`jot-sync.json`); hours/jobs/sheets copied after every change. Token stays on the phone.
-- **Reminders:** Cloudflare worker (`_source/push-worker/`), deployed by the "Reminder helper"
-  workflow. The jot repo also deploys COACH's trainer worker ("COACH trainer helper").
+- **Reminders:** notifications via a Cloudflare worker (`_source/push-worker/`), deployed by the
+  "Reminder helper" workflow; on screen it's "the reminder service". Each note also has Add to Calendar.
+  The old Reminders-app Shortcut route was removed in v50. The jot repo also deploys COACH's trainer worker ("COACH trainer helper").
 
 ## Open
 - Nothing outstanding.

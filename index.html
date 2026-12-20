@@ -1303,7 +1303,7 @@
     <div class="pushnote" id="e-pushnote"></div>
     <button class="btn soft row2" id="e-phone">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>
-      <span id="e-phone-t">Remind me on my phone</span>
+      <span id="e-phone-t">Add to Calendar</span>
     </button>
   </div>
 
@@ -1373,9 +1373,6 @@
     <div class="li"><div class="grow">Notifications<div class="small" id="push-state"></div></div><label class="toggle"><input type="checkbox" id="t-push"><span></span></label></div>
   </div>
   <button class="btn soft" id="push-test" style="display:none;">Send a test notification</button>
-  <div class="card" style="margin-top:10px;">
-    <div class="li"><div class="grow">Reminders app is set up<div class="small" id="sc-state"></div></div><label class="toggle"><input type="checkbox" id="t-shortcut"><span></span></label></div>
-  </div>
   <button class="btn soft" id="sc-guide">How reminders work</button>
 
   <label class="lab">Categories</label>
@@ -1383,12 +1380,12 @@
   <div id="cats"></div>
   <div id="cat-new"></div>
 
-  <label class="lab">Send notes somewhere</label>
+  <label class="lab">Export</label>
   <p class="sub" style="margin-top:0;">Turn any category into text you can paste into a chat or upload as a file.</p>
   <button class="btn soft" id="open-export">Export notes</button>
 
   <label class="lab">Keep it safe</label>
-  <p class="sub" style="margin-bottom:0;">Everything lives only on this phone, unless you switch on Sync below. Tap <b>Back up to Files</b>, choose <b>Save to Files</b>, pick the same folder each time and tap <b>Replace</b>. Then there is only ever one up-to-date copy.</p>
+  <p class="sub" style="margin-bottom:0;"><b>Back up to Files</b> saves one file, jot-backup.json. Choose <b>Save to Files</b>, pick the same folder each time and tap <b>Replace</b> — so there's only ever one up-to-date copy.</p>
   <div class="grid2">
     <button class="btn soft" id="bk">Back up to Files</button>
     <button class="btn soft" id="rs">Restore</button>
@@ -1404,7 +1401,7 @@
   <div id="sync-setup" style="display:none;">
     <label class="lab">Sync token</label>
     <input class="field" type="password" id="sync-token" placeholder="Paste your GitHub token here" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <p class="sub">Make a token in GitHub that can only read and write the private jot-sync repo. It stays on this phone — it is never sent anywhere except GitHub, and never backed up.</p>
+    <p class="sub">A GitHub token that can only open your private jot-sync store. It stays on this phone, only ever goes to GitHub, and is never backed up.</p>
     <div class="grid2">
       <button class="btn soft" id="sync-now">Sync now</button>
       <button class="btn soft" id="sync-forget">Remove token</button>
@@ -1418,32 +1415,25 @@
 <div class="scrim" id="s-guide"></div>
 <div class="sheet" id="guide">
   <div class="grab"><div class="bar"></div></div>
-  <h2>Getting reminded</h2>
-  <p class="sub">Jot can buzz your phone itself. Turn on <b>Notifications</b> in Settings once, and every note with <b>Remind me</b> set pings you at that time, even with Jot closed. (This needs Jot's notification helper running where Jot is hosted. If Settings says it's not available, use the Calendar way below.)</p>
+  <h2>Reminders</h2>
+  <p class="sub">Give a note a date, choose a time under <b>Remind me</b>, and Jot buzzes your phone then — even when Jot is closed. Tap the notification and that note opens.</p>
 
-  <label class="lab">Notifications</label>
+  <label class="lab">Switch them on once</label>
   <ol class="steps">
-    <li>Open Jot from its <b>home-screen icon</b> (not Safari).</li>
-    <li>Settings → <b>Notifications</b> → tap <b>Allow</b> when your iPhone asks.</li>
-    <li>That's it. Tap a notification and Jot opens that note.</li>
-  </ol>
-  <p class="sub">The time comes from <b>Remind me</b> on the note — at the time, an hour before, a day before. Only the time is sent to Jot's helper; the words stay on your phone. A reminder can land up to a minute late, and if your phone is offline it arrives when you're back online.</p>
-
-  <label class="lab">Or use your Calendar</label>
-  <ol class="steps">
-    <li>Open any reminder and tap <b>Remind me on my phone</b> (it says <b>Also add to Calendar</b> once notifications are on).</li>
-    <li>Your phone asks where to put it — choose <b>Add to Calendar</b>. It alerts you like anything else in there.</li>
+    <li>Open Jot from its <b>home-screen icon</b>, not Safari.</li>
+    <li>Settings › Phone reminders › <b>Notifications</b>, then tap <b>Allow</b>.</li>
+    <li>Tap <b>Send a test notification</b> to check it buzzes.</li>
   </ol>
 
-  <div class="warnbox" style="background:rgba(232,220,196,.06); border-color:var(--line2);">
-    <b style="color:var(--cream)">Want them in the Reminders app instead?</b><br>
-    That needs a shortcut named <code>Jot Reminder</code> that accepts text. Jot sends one line like<br>
-    <code>MOT — Thu 11 Dec 2026 at 09:00</code><br>
-    so the shortcut needs to read the date out of it and make a reminder. The Shortcuts app is laid out differently on each iOS version, so I've not written out the taps — if you build it, switch it on in Settings and Jot will use it.
-  </div>
+  <label class="lab">Good to know</label>
+  <ol class="steps">
+    <li>Remind me can be at the time, or minutes, hours or days before.</li>
+    <li>Only the time leaves your phone — never what the note says.</li>
+    <li>A buzz can be up to a minute late. If your phone is offline, it arrives when you're back.</li>
+  </ol>
 
-  <button class="btn" id="sc-test">Test the Reminders route</button>
-  <p class="sub" style="margin-top:10px;">Only worth tapping if you've built that shortcut.</p>
+  <label class="lab">Want it in your Calendar too?</label>
+  <p class="sub">Open the note and tap <b>Add to Calendar</b>, then choose <b>Add to Calendar</b> again when your phone asks. Your Calendar alerts you as well.</p>
 </div>
 
 <!-- locked -->
@@ -2479,7 +2469,7 @@ function renderSheetView(body){
       feel('done'); toast('Copied — paste it into your email');
     }catch(e){
       try{ await navigator.clipboard.writeText(text); feel('done'); toast('Copied as plain text — paste it into your email'); }
-      catch(e2){ feel('error'); toast('Could not copy — use Email it instead'); }
+      catch(e2){ feel('error'); toast('Couldn\'t copy — use Email it instead'); }
     }
   };
   $('sh-mail').onclick = ()=>{
@@ -2604,7 +2594,7 @@ async function helperHere(){
 }
 async function enablePush(){
   const st = pushState();
-  if(st === 'nohelper'){ feel('error'); toast('Notifications aren\'t running on this version of Jot'); helperHere().then(()=>{ if($('more').classList.contains('on')) paintMore(); }); return false; }
+  if(st === 'nohelper'){ feel('error'); toast('Notifications aren\'t available right now — try again later'); helperHere().then(()=>{ if($('more').classList.contains('on')) paintMore(); }); return false; }
   if(st === 'unsupported'){ feel('error'); toast(isStandalone() ? 'This iPhone needs iOS 16.4 or newer for notifications' : 'Open Jot from its home-screen icon to turn this on'); return false; }
   let perm = 'default';
   try{ perm = await Notification.requestPermission(); }catch(e){}
@@ -2630,7 +2620,7 @@ async function enablePush(){
     feel('done'); toast('Notifications on'); return true;
   }catch(e){
     prefs.push = false; lsSet(K.prefs, prefs);
-    feel('error'); toast('Could not reach Jot\'s notification helper — try again in a minute');
+    feel('error'); toast('Couldn\'t reach the reminder service — try again in a minute');
     return false;
   }
 }
@@ -2648,15 +2638,15 @@ function paintPush(){
     st === 'on' ? 'On — Jot buzzes your phone when a reminder is due' :
     st === 'denied' ? 'Blocked — allow it in iPhone Settings → Notifications → Jot' :
     st === 'unsupported' ? (isStandalone() ? 'Needs iOS 16.4 or newer' : 'Open Jot from its home-screen icon to turn this on') :
-    st === 'nohelper' ? 'Not available here — use Remind me on my phone (Calendar) instead' :
+    st === 'nohelper' ? 'Not available right now — use Add to Calendar on a note instead' :
     'Off — tap to get a buzz when a reminder is due';
-  $('push-test').style.display = st === 'on' ? 'flex' : 'none';
+  $('push-test').style.display = st === 'on' ? '' : 'none';
 }
 // The line under "Remind me" in the edit page.
 function paintPushNote(){
   const el = $('e-pushnote'); if(!el) return;
   const date = $('e-date').value, rem = $('e-remind').value;
-  $('e-phone-t').textContent = pushState() === 'on' ? 'Also add to Calendar' : 'Remind me on my phone';
+  $('e-phone-t').textContent = pushState() === 'on' ? 'Also add to Calendar' : 'Add to Calendar';
   if(!date || rem === ''){ el.classList.remove('on'); return; }
   const at = alertMoment({due:date, dueTime:$('e-time').value || null, remind:Number(rem)});
   const p = x => String(x).padStart(2,'0');
@@ -2923,11 +2913,10 @@ function sendToCalendar(n){
   a.href = url; a.download = (String(n.text).slice(0,30).replace(/[^\w ]+/g,'').trim() || 'reminder') + '.ics';
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ a.remove(); URL.revokeObjectURL(url); }, 300);
-  toast('Choose Add to Calendar and your phone will alert you');
+  toast('Choose Add to Calendar — your Calendar will alert you too');
 }
 async function remindOnPhone(n){
   if(!n || !n.due){ feel('error'); toast('Give it a date first'); return; }
-  if(prefs.shortcut){ feel('select'); sendToShortcut(n); return; }
   sendToCalendar(n);
 }
 
@@ -3858,7 +3847,7 @@ async function bioUnlock(){
     bioOff(); toast('Face ID was out of date, so it is off. Use your code.');
     return false;
   }catch(e){
-    if(e && e.name === 'NoPRF'){ bioOff(); toast('This iPhone cannot use Face ID here. Use your code.'); }
+    if(e && e.name === 'NoPRF'){ bioOff(); toast('Face ID isn\'t available here — use your code'); }
     return false;
   }finally{ bioBusy = false; }
 }
@@ -3911,7 +3900,7 @@ function renderVault(){
 
   if(!cryptoOK()){
     $('v-h').textContent = 'Locked';
-    body.innerHTML = '<p class="sub">This browser cannot scramble things safely, so Jot will not store them at all.</p>';
+    body.innerHTML = '<p class="sub">This browser can\'t lock things away safely, so Jot won\'t store them here.</p>';
     return;
   }
 
@@ -3930,7 +3919,7 @@ function renderVault(){
         title: first ? 'Type the same code again' : 'Choose a 4-digit code',
         onDone: async code=>{
           if(!first){ first = code; feel('select'); draw(); return; }
-          if(code !== first){ feel('error'); toast('Those did not match — start again'); first = null; draw(); return; }
+          if(code !== first){ feel('error'); toast('Codes didn\'t match — try again'); first = null; draw(); return; }
           await createVault(code);
           clearTries(); feel('done'); toast('Locked section ready');
           vaultView = 'list'; renderVault();
@@ -3952,7 +3941,7 @@ function renderVault(){
         '<button class="btn warn" id="v-erase">Erase and start again</button>'+
         '<button class="btn soft" id="v-forgot-back">I remember it after all</button>';
       $('v-erase').onclick = async ()=>{
-        if(n && !(await ask('Erase '+n+' locked item'+(n===1?'':'s')+'?', 'This cannot be undone.', 'Erase', true))) return;
+        if(n && !(await ask('Erase '+n+' locked item'+(n===1?'':'s')+'?', 'This can\'t be undone.', 'Erase', true))) return;
         eraseVault(); feel('remove'); toast('Erased — choose a new code'); renderVault();
       };
       $('v-forgot-back').onclick = ()=>{ vaultView = 'list'; sfx('close'); renderVault(); };
@@ -3983,7 +3972,7 @@ function renderVault(){
         onDone: async code=>{
           const ok = await unlockVault(code);
           if(ok){ feel('done'); renderVault(); }
-          else { noteWrongTry(); feel('error'); toast('That is not it'); renderVault(); }
+          else { noteWrongTry(); feel('error'); toast('Wrong code'); renderVault(); }
         }
       });
     }
@@ -3998,7 +3987,7 @@ function renderVault(){
         $('v-unlock').textContent = 'Checking…';
         const ok = await unlockVault($('v-pass').value);
         if(ok){ feel('done'); renderVault(); }
-        else { noteWrongTry(); feel('error'); toast('That is not it'); renderVault(); }
+        else { noteWrongTry(); feel('error'); toast('Wrong code'); renderVault(); }
       };
       $('v-unlock').onclick = go;
       $('v-pass').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); go(); } });
@@ -4050,7 +4039,7 @@ function renderVault(){
   body.querySelectorAll('[data-c]').forEach(b=> b.onclick = async ()=>{
     const it = vaultItems.find(x=>x.id===b.dataset.c); if(!it) return;
     try{ await navigator.clipboard.writeText(it.secret); feel('select'); toast('Copied — it stays on your clipboard, so paste it soon'); }
-    catch(e){ feel('error'); toast('Could not copy'); }
+    catch(e){ feel('error'); toast('Couldn\'t copy'); }
   });
   $('v-settings').onclick = ()=>{ feel('tap'); vaultView = 'settings'; renderVault(); $('vault').scrollTop = 0; };
   $('v-add').onclick = ()=>{ feel('tap'); vaultEditing = 'new'; renderVault(); };
@@ -4144,7 +4133,7 @@ function renderVaultItem(body){
     vaultEditing = null; feel('add'); renderVault();
   };
   if($('v-del')) $('v-del').onclick = async ()=>{
-    if(!(await ask('Delete this?', 'It cannot be recovered.', 'Delete', true))) return;
+    if(!(await ask('Delete this?', 'This can\'t be undone.', 'Delete', true))) return;
     vaultItems = vaultItems.filter(x=>x.id!==vaultEditing);
     await saveVault(); vaultEditing = null; feel('remove'); renderVault();
   };
@@ -4175,7 +4164,7 @@ function renderVaultSettings(body, m){
   $('v-biotog').onchange = async e=>{
     if(e.target.checked){
       e.target.checked = false;
-      if(!(await bioSupported())){ feel('error'); toast('Face ID is not available on this device'); return; }
+      if(!(await bioSupported())){ feel('error'); toast('Face ID isn\'t available on this phone'); return; }
       vaultView = 'bioon'; renderVault();
     } else {
       bioOff(); feel('select'); toast('Face ID off'); renderVault();
@@ -4268,7 +4257,7 @@ function renderVaultNewCode(body){
       into:'v-pinwrap', title: first ? 'Type the new code again' : 'Choose a new 4-digit code',
       onDone: async code=>{
         if(!first){ first = code; feel('select'); draw(); return; }
-        if(code !== first){ feel('error'); toast('Those did not match — start again'); first = null; draw(); return; }
+        if(code !== first){ feel('error'); toast('Codes didn\'t match — try again'); first = null; draw(); return; }
         const hadBio = !!(vaultMeta()||{}).bio;
         await changeVaultCode(code);
         feel('done'); toast(hadBio ? 'Code changed. Face ID is off — turn it back on in settings.' : 'Code changed');
@@ -4284,7 +4273,7 @@ function renderVaultBioOn(body){
   pinPad({
     into:'v-pinwrap', title:'Enter your code',
     onDone: async code=>{
-      if(!(await keyFor(code))){ feel('error'); toast('That is not it'); renderVault(); return; }
+      if(!(await keyFor(code))){ feel('error'); toast('Wrong code'); renderVault(); return; }
       // Face ID has to start from a tap, so it gets its own button.
       body.innerHTML =
         '<p class="sub">Your iPhone will ask to save a passkey for Jot, then look at you twice. The passkey shows up in your Passwords app as "Jot".</p>'+
@@ -4369,7 +4358,7 @@ $('e-photo').onchange = async e=>{
     const data = await shrinkPhoto(f);
     ePhotos.push(data);
     hideToast(); feel('add'); paintShots();
-  }catch(err){ feel('error'); toast('Could not use that image'); }
+  }catch(err){ feel('error'); toast('Couldn\'t use that image'); }
 };
 
 // ------------------------------------------------------------------
@@ -5016,7 +5005,7 @@ $('e-ask').onclick = async ()=>{
   try{ await navigator.clipboard.writeText(q); }catch(e){}
   feel('select');
   window.open('https://claude.ai/new?q='+encodeURIComponent(q), '_blank');
-  toast('Question copied — paste it in if it is not already there');
+  toast('Question copied — paste it in if it isn\'t there already');
 };
 $('e-web').onclick = ()=>{
   const q = $('e-text').value.trim();
@@ -5238,12 +5227,8 @@ function paintMore(){
   $('t-morning').checked = prefs.morning !== false;
   $('t-review').checked = prefs.review !== false;
   paintThemePick();
-  $('t-shortcut').checked = !!prefs.shortcut;
   paintPush(); paintSync();
   if(prefs.pushHelper !== true) helperHere().then(r=>{ if(r !== null && $('more').classList.contains('on')) paintPush(); });
-  $('sc-state').textContent = prefs.shortcut
-    ? 'Using your Jot Reminder shortcut'
-    : 'Off — reminders go to your Calendar, which works with no setup';
   paintCats();
   const el = $('bk-note'); const last = lastSafeCopy();
   const d = last ? Math.floor((parseYMD(today()) - parseYMD(last))/86400000) : null;
@@ -5283,33 +5268,12 @@ $('t-push').onchange = async e=>{
 $('push-test').onclick = async ()=>{
   feel('tap');
   try{ await pushPost('test', {}); toast('Sent — it should arrive in a few seconds'); }
-  catch(e){ feel('error'); toast(e.status === 410 ? 'Your phone switched notifications off — turn them on again' : 'Could not reach the helper — try again'); if(e.status === 410){ prefs.push = false; lsSet(K.prefs, prefs); paintMore(); } }
+  catch(e){ feel('error'); toast(e.status === 410 ? 'Your phone switched notifications off — turn them on again' : 'Couldn\'t reach the reminder service — try again'); if(e.status === 410){ prefs.push = false; lsSet(K.prefs, prefs); paintMore(); } }
 };
 ['e-date','e-time','e-remind'].forEach(id=> $(id).addEventListener('input', paintPushNote));
 ['e-date','e-time','e-remind'].forEach(id=> $(id).addEventListener('change', paintPushNote));
-$('t-shortcut').onchange = e=>{ prefs.shortcut = e.target.checked; lsSet(K.prefs,prefs); feel('select'); paintMore(); };
 $('sc-guide').onclick = ()=>{ feel('tap'); closeSheet('more'); setTimeout(()=>{ openSheet('guide'); sheetFrom.guide = 'more'; }, 300); };
-let testingShortcut = false;
-$('sc-test').onclick = ()=>{
-  feel('select');
-  testingShortcut = true;
-  const d = new Date(Date.now() + 2*60000);
-  sendToShortcut({id:'test', text:'Jot test — this worked', due:ymd(d),
-    dueTime:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'), remind:0});
-};
-// Coming back from Shortcuts after a test — only now do we know if it worked.
-document.addEventListener('visibilitychange', async ()=>{
-  if(document.hidden || !testingShortcut) return;
-  testingShortcut = false;
-  await new Promise(r=>setTimeout(r, 400));
-  const ok = await ask('Did it work?',
-    'Look in your Reminders app for "Jot test", due in a couple of minutes.',
-    'Yes, it worked', false, 'No, nothing there');
-  prefs.shortcut = !!ok; lsSet(K.prefs, prefs);
-  if(ok){ sfx('done'); toast('Phone reminders are on'); }
-  else toast('Check the Shortcut is named exactly Jot Reminder');
-  if($('more').classList.contains('on')) paintMore();
-});
+// (v50: the old Reminders-app Shortcut route was retired — notifications replaced it.)
 
 // Backup. Always the same file name, so saving it into the same folder in
 // Files replaces the old one instead of leaving a trail of dated files. The
@@ -5336,7 +5300,7 @@ async function backUp(){
       try{
         await navigator.share({files:[file]});
         markBackedUp(); feel('done');
-        toast('Backed up — if Files asked, you chose Replace');
+        toast('Backed up');
         return;
       }catch(err){
         // Closed the sheet without saving: not counted as a backup.
@@ -6040,7 +6004,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v49';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v50';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{

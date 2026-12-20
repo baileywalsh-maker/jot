@@ -2,6 +2,13 @@
 
 Current state and rules live in `JOT_handover.md`.
 
+## Newest first
+- v50 (20 Dec): **wording sweep.** Removed the old "Reminders app / Jot Reminder shortcut" toggle, its test button and
+  guide box (`prefs.shortcut` left in data, ignored; `remindOnPhone` always uses Calendar). Reminders guide rewritten for
+  notifications. Edit button "Remind me on my phone" → "Add to Calendar". No "helper" on screen ("reminder service");
+  "Could not / did not / cannot" → contractions; "That is not it" → "Wrong code"; Backup and token text tightened;
+  "Send notes somewhere" → "Export". `basics` test checks Settings/guide have no Shortcut, helper or Muse wording.
+
 Paste this at the start of a new chat, and upload the latest `jot_vNN.zip` with it.
 
 ---

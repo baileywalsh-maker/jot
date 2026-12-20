@@ -175,6 +175,8 @@ Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
 
 ## What changed (for Muse) — newest first
 
+- **v50 (20 Dec):** wording tidy only. The old Reminders-app Shortcut route is gone (`prefs.shortcut` is left as is and ignored). No data or sync change.
+
 - **v49 (12 Dec):** the app now calls it just **Sync** (general syncing; Muse is one user of it). Nothing in
   `jot-sync.json` changed. `jot-copy.json` is now refreshed within ~10s of any change to notes, hours, jobs or
   timesheets (was once a day), so it's always current. New prefs: `lastCopyAt` (ISO time), `copyHash` (internal).

@@ -77,6 +77,7 @@ const SUITES = {
     await pg.click('#h-more'); await pg.waitForTimeout(500);
     await pg.click('#sc-guide'); await pg.waitForTimeout(700);
     await pg.click('#back-guide'); await pg.waitForTimeout(700);
+    ok(await pg.evaluate(() => !/shortcut|Jot Reminder|helper|Muse/i.test(document.getElementById('more').textContent + document.getElementById('guide').textContent)), 'Settings and the reminders guide have no old Shortcut, helper or Muse wording');
     ok(await vis('more'), 'Back from Guide returns to Settings');
     await pg.click('#open-export'); await pg.waitForTimeout(700);
     await pg.click('#back-export'); await pg.waitForTimeout(700);
@@ -834,11 +835,11 @@ const SUITES = {
     await q(() => { lockVault(); closeSheet('vault'); }); await pg.waitForTimeout(300);
     // notifications: no helper here
     await q(() => { paintMore(); openSheet('more'); }); await pg.waitForTimeout(800);
-    ok(await q(() => document.getElementById('push-state').textContent.startsWith('Not available here')), 'Settings says notifications aren\'t available here (plain-files host), instead of failing');
+    ok(await q(() => document.getElementById('push-state').textContent.startsWith('Not available right now')), 'Settings says notifications aren\'t available here (plain-files host), instead of failing');
     await q(() => { const t = document.getElementById('t-push'); t.checked = true; t.dispatchEvent(new Event('change')); }); await pg.waitForTimeout(400);
     ok(await q(() => !document.getElementById('t-push').checked && JSON.parse(localStorage.getItem('jot:prefs')).push !== true), 'Tapping it explains instead of turning on something that can\'t work');
     ok(await q(() => { closeSheet('more'); notes.push({ id: 'r', text: 'Dentist', type: 'todo', done: false, ts: 2, due: '2099-01-02', dueTime: '10:00', remind: 0 }); lsSet(K.notes, notes); openEdit('r');
-      return !document.getElementById('e-pushnote').classList.contains('on') && document.getElementById('e-phone-t').textContent === 'Remind me on my phone'; }), 'Edit page offers the Calendar route, no promise of a buzz');
+      return !document.getElementById('e-pushnote').classList.contains('on') && document.getElementById('e-phone-t').textContent === 'Add to Calendar'; }), 'Edit page offers the Calendar route, no promise of a buzz');
     ok(errs.length === 0, 'No JS errors ' + errs.join(' | '));
     await ctx.close(); server.close();
   },
