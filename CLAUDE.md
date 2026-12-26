@@ -48,4 +48,6 @@ Read this first in any chat about Jot. The full handover is imported below.
   `Reminder helper` GitHub workflow. Claude can't reach Cloudflare or the Actions API from its
   sandbox: check `push-status.txt` / `push.json` in the repo to see how the last deploy went.
   To re-run it, change `push-retry.txt` and push.
-
+- HQ uses this helper too. `sync` takes `others:[device]` (same list for his other HQ devices, one save).
+- `.github/workflows/hq-live.yml` deploys HQ's live link (Worker `hq-live`, code in the HQ repo `_source/live-worker/`) with
+  this repo's Cloudflare key. Result: `hq-live-status.txt`. Nothing in Jot depends on it.

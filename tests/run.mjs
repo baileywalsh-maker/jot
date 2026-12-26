@@ -1235,6 +1235,10 @@ SUITES.helper = async function () {
     await W._tick(E, now + 30000); ok(sent.length === 1, 'No double buzz');
     await call('sync', { device: dev, reminders: [{ id: 'n1', at: now + 120000 }] }); await W._tick(E, now + 130000); ok(sent.length === 2, 'A moved reminder buzzes again at its new time');
     ok((await call('sync', { device: dev, reminders: [] }, 'POST', 'https://evil.example.com')).status === 403, 'Other websites are turned away');
+    const dev2 = 'c'.repeat(32); await call('subscribe', { device: dev2, subscription: sub, reminders: [{ id: 't-old', at: now + 500000 }] });
+    await call('sync', { device: dev, reminders: [{ id: 't-new', at: now + 600000 }], others: [dev2, 'f'.repeat(32), 'constructor'] });
+    { const D = JSON.parse(kv.v).devices; ok(D[dev2].rem.length === 1 && D[dev2].rem[0].id === 't-new' && Object.keys(D).length === 2, 'HQ: one device can refresh the list of his other signed-up devices, unknown ones are ignored'); }
+    await call('unsubscribe', { device: dev2 });
     globalThis.fetch = async () => ({ status: 410 }); await call('sync', { device: dev, reminders: [{ id: 'n9', at: now + 140000 }] }); await W._tick(E, now + 150000);
     ok(!JSON.parse(kv.v).devices[dev], 'A phone that turned notifications off is forgotten');
   } finally { globalThis.fetch = realFetch; }

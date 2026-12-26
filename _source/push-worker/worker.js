@@ -6,7 +6,7 @@
 // Endpoints (all under the worker's address, called from Jot on GitHub Pages):
 //   GET  key          -> {key}  the public VAPID key
 //   POST subscribe    {device, subscription, reminders:[{id,at}]}
-//   POST sync         {device, reminders:[{id,at}]}
+//   POST sync         {device, reminders:[{id,at}], others?:[device]}  (others = same app, same list; only HQ sends it)
 //   POST unsubscribe  {device}
 //   POST test         {device}  -> sends a test buzz now
 // Storage: one KV value "state" = {devices:{[id]:{sub, rem:[{id,at}], sent:{[id]:at}, seen}}}
@@ -54,6 +54,11 @@ export default {
       d.rem = clean(b.reminders); d.seen = now;
       // forget "sent" marks for reminders that no longer exist or moved
       const keep = {}; d.rem.forEach(r => { if(d.sent[r.id] === r.at) keep[r.id] = r.at; }); d.sent = keep;
+      // HQ: the same list goes to his other HQ devices too, so a task ticked on the laptop can't buzz a closed phone. In one save, so nothing is lost between two.
+      for(const id of (Array.isArray(b.others) ? b.others : []).slice(0, 6)){
+        const o = typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) && id !== dev && Object.hasOwn(st.devices, id) ? st.devices[id] : null; if(!o) continue;
+        o.rem = d.rem.map(r => ({...r})); const k = {}; o.rem.forEach(r => { if(o.sent[r.id] === r.at) k[r.id] = r.at; }); o.sent = k;
+      }
       await save(env, st); return json({ok:true, count:d.rem.length});
     }
     if(path === 'unsubscribe'){
