@@ -1,4 +1,4 @@
-# Jot sync with Muse — kept current to v51 (26 Dec 2026)
+# Jot sync with Muse — kept current to v52 (26 Dec 2026)
 
 > **Rule:** every Jot change that touches data, fields or features is written up here in the
 > same commit, so Muse can always work the app fully. See "What changed (for Muse)" at the end.
@@ -204,6 +204,7 @@ staying put, photos over 1 MB and damaged files. Full suite: `node tests/run.mjs
 
 ## What changed (for Muse) — newest first
 
+- **v52 (26 Dec):** the Jot logo now shows on the computer (browser tab, sidebar, link screen, installed app). No data or sync change.
 - **v51 (26 Dec):** the big one.
   1. Jot has a **computer layout** and links phone + computer with the same key, live both ways.
   2. New two-way file **`jot-work.json`**: jobs, shifts, sheets, log book. Muse can log shifts now (rules above).

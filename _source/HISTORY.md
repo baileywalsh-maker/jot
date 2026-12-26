@@ -3,6 +3,9 @@
 Current state and rules live in `JOT_handover.md`.
 
 ## Newest first
+- v52 (26 Dec): **logo on the computer.** The phone logo redrawn as a vector (`icon.svg`): browser tab (`favicon.ico` for older
+  browsers), sidebar and link screen (`.logo`), and rounded `icon-round-192/512.png` for the installed app. The square icons are
+  now "maskable" in the manifest; the iPhone icon (`icon-180.png`) is unchanged.
 - v51 (26 Dec): **computer layout, linked devices, planner, log book.**
   - Sync engine rewritten: `SYNC_FILES` (`jot-sync.json`, new `jot-work.json`), `syncFile` keeps what came in before
     sending, `linkPoll` checks the folder's ETag every 5s, `navigator.locks` between tabs, >1 MB via blobs. "Copy key for

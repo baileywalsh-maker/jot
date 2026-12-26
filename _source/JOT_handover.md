@@ -5,7 +5,7 @@ only when you need the detail of an old change (grep for the version or function
 It also has the "Things that caught us out" list: skim that before touching storage,
 dates, the keyboard, the locked section or Face ID.
 
-Current version: **v51** (`sw.js` line 1 and `JOT_VERSION` in index.html: bump both).
+Current version: **v52** (`sw.js` line 1 and `JOT_VERSION` in index.html: bump both).
 
 ## What Jot is
 My quick-capture notes app plus work hours and timesheets. Personal use only. One

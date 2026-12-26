@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#0c0d10">
 <title>Jot</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <style>
   :root{
@@ -1298,6 +1300,8 @@
     body.pc:not(.editing) .home{grid-template-columns:minmax(0,1fr);} body.pc #pc-side{grid-column:1; grid-row:auto; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; align-items:start; padding-bottom:30px;} body.pc #pc-side > *{margin:0 !important;} body.pc .greet h1{font-size:32px;}
     body.pc.editing .nl .note .body{display:block !important;} body.pc.editing .nl .note .txt{white-space:normal;} body.pc.editing .nl .note .meta{margin-top:4px !important; max-width:none; flex-wrap:wrap !important;} body.pc.editing .nl .note{align-items:flex-start;}
   }
+  /* the logo, on computer */
+  .logo{display:block; flex:none; width:34px; height:34px;} #side .mark, .lk-mark{display:flex; align-items:center; gap:11px;} .lk-mark .logo{width:46px; height:46px;}
 </style>
 </head>
 <body>
@@ -1305,7 +1309,7 @@
 <div class="ptr" id="ptr" aria-hidden="true"><span class="ptr-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span></div>
 <div class="updating" id="updating"><div><span class="spin"></span><b>Updating Jot…</b><span id="upd-sub">Getting the new version</span></div></div>
 <aside class="side" id="side" aria-label="Main">
-  <div class="mark">jot<i>.</i></div>
+  <div class="mark"><svg class="logo" viewBox="32 32 236 236" aria-hidden="true"><rect x="32" y="32" width="236" height="236" rx="60" fill="#14171c"/><rect x="34" y="34" width="232" height="232" rx="58" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="4"/><g fill="none" stroke="#e8dcc4"><path d="M156 74.75H215.75V159.5A65.75 65.75 0 0 1 84.25 159.5" stroke-width="35.5"/><path d="M123 144l24 24.5 39-48.5" stroke-linecap="round" stroke-linejoin="round" stroke-width="17"/><circle cx="84.25" cy="159.5" r="17.75" fill="#e8dcc4" stroke="none"/></g></svg><span>jot<i>.</i></span></div>
   <button class="side-new" id="side-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New note</button>
   <button class="side-find" id="side-find"></button>
   <nav id="side-nav"></nav>
@@ -6218,7 +6222,7 @@ function linkWelcome(force){
   if(linkOpen || el || !need) return;
   const here = syncDevice().name;
   el = document.createElement('div'); el.id = 'link-new'; el.className = 'link-new';
-  el.innerHTML = '<div class="link-card"><div class="lk-mark">jot<i>.</i></div>'+
+  el.innerHTML = '<div class="link-card"><div class="lk-mark">'+document.querySelector('#side .logo').outerHTML+'<span>jot<i>.</i></span></div>'+
     '<h1>Link this '+esc(here)+'</h1><p>Your notes, reminders, hours and timesheets come across, and stay matched on every device.</p>'+
     '<ol class="steps"><li>On '+(here === 'phone' ? 'your other device' : 'your phone')+', open Jot › Settings › Sync</li><li>Tap <b>Copy key for another device</b></li><li>Get it to this '+esc(here)+' and paste it here</li></ol>'+
     '<input type="password" class="field" id="ln-key" placeholder="Paste your key" autocomplete="off" spellcheck="false" aria-label="Sync key"><button class="btn" id="ln-go">Link</button>'+
@@ -6507,7 +6511,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v51';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v52';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{

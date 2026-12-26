@@ -1638,6 +1638,9 @@ SUITES.computer = async () => {
     'jot:notes': [n('a', 'Alpha', 'todo', { kinds: ['Home'] }), n('b', 'Beta', 'todo', { kinds: ['Errand'], due: today }), n('c', 'Milk', 'shopping')] } });
   const { pg, q, errs } = B, W = ms => pg.waitForTimeout(ms);
   ok(await q(() => isPc() && getComputedStyle(document.getElementById('side')).display === 'flex' && getComputedStyle(document.getElementById('dock')).display === 'none' && /Beta/.test(document.getElementById('pc-main').textContent)), 'Computer: sidebar, no phone dock, today on home');
+  ok(await q(() => { const l = document.querySelector('#side .logo').getBoundingClientRect(); return l.width > 25 && !!document.querySelector('link[rel="icon"][href="icon.svg"]'); }), 'Logo in the sidebar and the browser tab');
+  { const files = ['icon.svg', 'favicon.ico', ...JSON.parse(fs.readFileSync(path.join(APP, 'manifest.json'))).icons.map(i => i.src), ...fs.readFileSync(path.join(APP, 'sw.js'), 'utf8').match(/ASSETS = \[(.*?)\]/)[1].match(/[\w-]+\.\w+/g)];
+    ok(files.every(f => fs.existsSync(path.join(APP, f))), 'Every icon the app asks for exists'); }
   for (const id of ['plan', 'log', 'hours', 'l:all', 'l:todo', 'home']) { await pg.click('[data-go="' + id + '"]'); await W(150); ok(await q(i => pageNow() === i && document.querySelector('.sd.on').dataset.go === i, id), 'Sidebar opens ' + id); }
   await pg.click('[data-go="l:todo"]'); await pg.click('#list .row[data-id="a"] .body'); await W(400);
   ok(await q(() => document.body.classList.contains('editing') && document.getElementById('list').getBoundingClientRect().right <= document.getElementById('edit').getBoundingClientRect().left), 'A note opens beside the list, not over it');
