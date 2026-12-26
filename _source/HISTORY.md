@@ -3,6 +3,18 @@
 Current state and rules live in `JOT_handover.md`.
 
 ## Newest first
+- v51 (26 Dec): **computer layout, linked devices, planner, log book.**
+  - Sync engine rewritten: `SYNC_FILES` (`jot-sync.json`, new `jot-work.json`), `syncFile` keeps what came in before
+    sending, `linkPoll` checks the folder's ETag every 5s, `navigator.locks` between tabs, >1 MB via blobs. "Copy key for
+    another device" (`#sync-copy`), `linkWelcome` on a new empty device (`prefs.linkSkip` = said no). Bank details, locked
+    section and key stay put (`stripMe`, `stripSheet`).
+  - `body.pc` at 1000px and wider (`isPc`): sidebar, wide home, board, side-panel editor that saves itself (`editFlush`),
+    Ctrl+K (`openPal`), N / 1–5 ? Esc, drag a note to a list, right-click menu, paste a picture.
+  - Planner (`openPlanner`), Log book (`openLog`, `jot:logs`), steps (`n.steps`), weekday/quarter repeats, more date words.
+  - Hours: choose shifts (`pickOpen`), fill usual shifts (`missedShifts`), `sheet.paid`, Your year (tax year, `hoursCSV`),
+    weekly subtotals, sheet numbers never reused.
+  - `--on` = text colour on top of `--cream`: use it for any new button, it fixes light mode.
+  - Caught us out: `#pc-main` and `#list` can hold the same rows, so `paintPcHome` empties itself while in Lists.
 - v50 (20 Dec): **wording sweep.** Removed the old "Reminders app / Jot Reminder shortcut" toggle, its test button and
   guide box (`prefs.shortcut` left in data, ignored; `remindOnPhone` always uses Calendar). Reminders guide rewritten for
   notifications. Edit button "Remind me on my phone" → "Add to Calendar". No "helper" on screen ("reminder service");

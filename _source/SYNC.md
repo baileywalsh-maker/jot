@@ -1,27 +1,30 @@
-# Jot sync with Muse — kept current to v42 (24 Nov 2026)
+# Jot sync with Muse — kept current to v51 (26 Dec 2026)
 
 > **Rule:** every Jot change that touches data, fields or features is written up here in the
 > same commit, so Muse can always work the app fully. See "What changed (for Muse)" at the end.
 
 ## The shape of it
 
-The phone and Muse never talk to each other directly. They share one file:
+Jot now runs on the phone **and** the computer. Devices and Muse never talk to each other
+directly. They all share the same private repo:
 
-- **Private repo:** `baileywalsh-maker/jot-sync` (private — Bailey creates it;
-  Muse's GitHub App cannot create repos, it can only write to repos it is
-  installed on, so Bailey also installs the Muse GitHub App on it)
-- **File in it:** `jot-sync.json`
-- **Phone side:** Jot reads/writes that file with a token Bailey pastes into
-  Settings → Sync with Muse (see below)
+- **Private repo:** `baileywalsh-maker/jot-sync`
+- **Two live, two-way files in it:**
+  - `jot-sync.json` — notes, subcategories, tags, buy-again, custom categories
+  - `jot-work.json` (**new in v51**) — jobs, shifts, timesheets, log book, clock-in
+- **One read-only file:** `jot-copy.json` (a backup copy, see below)
+- **Each device:** reads/writes those files with the key Bailey pastes into
+  Settings → Sync (the same key on each device)
 - **Muse side:** Muse reads/writes that same file through the GitHub
   connector (`get_file_contents` / `create_or_update_file` on
-  `baileywalsh-maker/jot-sync`)
+  `baileywalsh-maker/jot-sync`). A file over 1 MB comes back empty from the contents call:
+  read it as a git blob by its `sha`, never treat it as an empty file
 
 The **public** `jot` repo holds the app code only. It never holds notes,
 backups, tokens or any personal data. The sync file format and the token
 rules are the whole privacy story — read them before touching sync.
 
-## The file
+## The notes file: `jot-sync.json`
 
 ```json
 {
@@ -29,11 +32,13 @@ rules are the whole privacy story — read them before touching sync.
   "version": 12,
   "updatedAt": "2026-11-19T15:50:00.000Z",
   "updatedBy": "phone",
+  "devices": { "d1a2": { "name": "phone", "at": "2026-12-26T09:00:00.000Z" } },
   "notes": [ { "id": "...", "text": "...", "type": "todo", "done": false,
                "ts": 1730000000000, "upd": 1730000001000, "kinds": ["Errand"],
                "due": null, "dueTime": null, "repeat": null, "remind": null,
                "notes": "", "pinned": false, "answer": "", "answeredAt": null,
-               "doneAt": null, "applied": null } ],
+               "doneAt": null, "applied": null,
+               "steps": [ { "t": "Photos", "done": true } ] } ],
   "kinds": { "todo": ["Errand", "Home"], "idea": ["COACH", "Ledger"] },
   "tags": ["COACH", "Ledger"],
   "again": { "oat milk": { "n": 3, "t": 1730000000000, "label": "Oat milk" } },
@@ -44,7 +49,8 @@ rules are the whole privacy story — read them before touching sync.
 What syncs (two-way): notes, subcategories (`kinds`), tags, "buy again" (`again`),
 and custom-category definitions (`custom`). What NEVER goes in `jot-sync.json`:
 the locked section (`jot:vault` — scrambled on the phone and never leaves it),
-hours, jobs, shifts, sheets/invoices. Muse must never add them to this file.
+bank details, the key. Hours, jobs, shifts and sheets go in `jot-work.json`, not here.
+`devices` lists what's linked: leave it as it is.
 
 **Note fields, in full** (Muse keeps any field it doesn't recognise exactly as it is):
 
@@ -60,46 +66,81 @@ hours, jobs, shifts, sheets/invoices. Muse must never add them to this file.
 | `ord` | optional number — Bailey's manual order inside a list (v46). Leave it as it is |
 | `due` | `YYYY-MM-DD` (local date, never from `toISOString`) or null |
 | `dueTime` | `HH:MM` or null |
-| `repeat` | `day` `week` `fortnight` `month` `year` or null |
-| `remind` | minutes before the due time to buzz the phone (`0` = at the time); null = no buzz. Needs `due`. Since v39 these buzzes really arrive (Cloudflare helper) |
+| `repeat` | `day` `weekday` (Mon–Fri) `week` `fortnight` `month` `quarter` (every 3 months) `year` or null. When Jot ticks a repeating note it moves `due` on and leaves it open |
+| `remind` | minutes before the due time to buzz the phone (`0` = at the time); null = no buzz. Needs `due`. Since v39 these buzzes really arrive (Cloudflare) |
+| `steps` | optional list `[{"t":"Photos","done":false}]` (v51): small steps inside one note. No steps = leave the field out. They reset when a repeating note rolls on |
 | `pinned`, `notes` | pin to top; extra notes text |
 | `applied` | ideas: ms when applied, else null |
 | `answer`, `answeredAt` | questions |
 
-**Read-only daily copy (v39): `jot-copy.json`** in the same private repo. With sync on, the
-phone writes it once a day: same shape as `jot-backup.json` (`__jot: 5`, notes, kinds, prefs,
-`jobs`, `shifts`, `sheets`, …) but never the locked section, bank/payment details or the token.
-Muse may **read** it to answer questions about hours, jobs, shifts and sent timesheets.
-Muse must **never write** it — the phone overwrites it daily and never reads it back.
+## The work file: `jot-work.json` (v51, two-way)
 
-## The token (phone side)
+```json
+{
+  "__jotWork": 1, "version": 8, "updatedAt": "ISO", "updatedBy": "computer", "devices": {},
+  "jobs":   [ { "id": "j1", "name": "Harbour Hotel", "c": "#7fb4e0", "kind": "employed", "rate": 12.6,
+                "start": "07:00", "end": "11:00", "brk": 0, "to": "Harbour Hotel",
+                "days": [1,2,3,4,5], "checks": ["Hoover rooms"], "upd": 1766700000000 } ],
+  "shifts": [ { "id": "s1", "job": "j1", "date": "2026-12-22", "start": "07:00", "end": "11:00", "brk": 0,
+                "sent": null, "note": "", "showNote": false, "checks": [ { "t": "Hoover rooms", "done": true } ],
+                "showChecks": false, "upd": 1766700000000 } ],
+  "sheets": [ { "id": "t1", "no": "TS-0003", "made": "2026-12-12", "paid": "2026-12-18", "upd": 1766700000000 } ],
+  "logs":   [ { "id": "l1", "at": 1766700000000, "text": "Boiler engineer came", "upd": 1766700000000 } ],
+  "me": { "name": "..." }, "clock": null, "nos": {}, "at": {}
+}
+```
+
+| Part | Meaning |
+|---|---|
+| `jobs` | `kind` `employed` (makes timesheets) or `self` (invoices). `rate` £/hour, `brk` unpaid break in minutes, `days` usual work days (0 = Sunday), `c` colour |
+| `shifts` | `job` = job id, `date` `YYYY-MM-DD`, times `HH:MM` (an end before the start = finished after midnight). `sent` = id of the sheet it went on, or null |
+| `sheets` | made timesheets and invoices. `paid` = date it was paid, or missing = waiting |
+| `logs` | the log book: Bailey's own lines. `at` = when it happened (ms). Ticked notes and shifts show in the log book by themselves, never copy them in here |
+| `me`, `clock`, `nos`, `at` | name for sheets (**never** bank details), clocked-in shift, sheet numbering, change times. Leave these alone |
+
+**Muse can now:** log a shift, fix or delete an **unsent** shift, add a log book line, mark a
+sheet paid. How: same steps as a note (read, change one thing, write back with the `sha`),
+with a new unique `id`, and `upd` = now (ms) on whatever changed.
+
+**Muse must not:** change or delete a shift whose `sent` is set, make or edit a sheet
+(only `paid`), change a sheet number, invent a job (ask Bailey), or add bank details.
+If the file is a 404, don't create it: Bailey opens Jot v51 once and it appears.
+
+## Read-only copy: `jot-copy.json`
+
+Same shape as a backup (`__jot: 5`, everything above in one file, plus `logs`), without the
+locked section, bank details or key. Refreshed within seconds of a change. Muse may read it
+and must **never write** it. For hours, prefer `jot-work.json`: that's the live one.
+
+## The key (a GitHub token, on each device)
 
 - Bailey makes a **fine-grained personal access token** in GitHub:
   Settings → Developer settings → Personal access tokens → Fine-grained
   tokens. Repository access: **only `baileywalsh-maker/jot-sync`**.
   Permissions: **Contents — Read and write** only. Nothing else.
   No expiry is convenient; 90 days is safer — if it expires, sync just
-  stops and Settings says the token was not accepted.
-- He pastes it into Jot → Settings → Sync with Muse → token field.
+  stops stops and Settings says the key was not accepted.
+- He pastes it into Jot → Settings → Sync. To link another device: **Settings → Sync → Copy key
+  for another device** on the first one, open Jot on the other, paste, Link. A new empty device
+  takes everything already in the files; it never overwrites them.
 - It is stored in `localStorage` under `jot:sync-token` only. It is never
   written into the app code, never included in a backup (`backupText()`
   does not read that key — a test checks this), and only ever sent to
   `https://api.github.com`. Revoking it in GitHub stops syncing instantly.
 - Muse **never sees the token** and must never ask for it. If Bailey says
   sync stopped working, the first thing to check is whether the token
-  expired or was revoked — Settings will say "GitHub did not accept the
-  token".
+  expired or was revoked — Settings will say "GitHub did not accept the key".
 
-## How the phone syncs
+## How each device syncs
 
-- Off by default (`prefs.syncEnabled`). Switching it on shows the token
-  box and a Sync now button. Status line says Off / no token yet /
-  Last synced … / Last sync failed: …
-- **Auto:** on opening the app (2s after load), ~8 seconds after any note
-  change, and when the app is hidden/closed (best effort).
-- **Manual:** Settings → Sync now.
+- Off by default (`prefs.syncEnabled`). Status shows in Settings → Sync and, on the computer,
+  at the bottom of the sidebar.
+- **Sends** about 2 seconds after any change, and straight away when the app is hidden.
+- **Receives live:** while Jot is open and on screen it checks for changes about every 5 seconds
+  (every 30 when left idle), and on opening, coming back to it, or pulling down on home.
 - **Merge (three-way, by note id):** the phone keeps a snapshot of the
-  notes as they were at the last good sync (`jot:sync` in localStorage).
+  notes as they were at the last good sync (`jot:sync`, and `jot:sync-work` for the work file).
+  Jobs, shifts, sheets and log lines merge the same way, each by its own `id`.
   A note changed on one side only is taken from that side. A note added
   on either side is kept. A note deleted on one side and unchanged on the
   other is deleted. A note changed on **both** sides keeps the copy with
@@ -107,7 +148,7 @@ Muse must **never write** it — the phone overwrites it daily and never reads i
   conflict is listed in Settings ("kept the newer copy"). Nothing is
   ever deleted silently outside that rule.
 - **Conflicts with GitHub itself:** if the file changed under the phone
-  (HTTP 409 on PUT), the phone re-fetches, re-merges and retries once.
+  (HTTP 409 on PUT), the phone re-fetches, re-merges and retries (up to 4 goes).
 - **Failures are quiet and safe:** no token, bad token (401/403), offline,
   or a bad file all leave the phone's notes exactly as they are and say
   so in Settings. A failed sync never wipes local notes.
@@ -141,39 +182,35 @@ Muse must **never write** it — the phone overwrites it daily and never reads i
    `Jot sync: add "Buy oat milk"`. If the write fails with a sha conflict,
    re-read the file and redo the change on the fresh copy — never
    overwrite blindly.
-7. Tell Bailey the note is synced and that it will appear in Jot the next
-   time he opens it. If Jot is already open, tell him to **pull down on
-   the home screen** (v42) — that syncs straight away. (The phone also
-   auto-syncs on open and ~8s after its own edits; it doesn't poll.)
+7. Tell Bailey it's done. If Jot is open on the phone or computer it appears within seconds;
+   if not, it's there when he next opens it.
 
 ## Limits (say these plainly, don't paper over them)
 
-- Two-way sync is **notes only**. Hours, jobs, shifts and timesheets are
-  readable (once a day, up to a day old) in `jot-copy.json`, but Muse can't
-  change them — logging a shift has to be done on the phone. Locked notes
-  never leave the phone.
-- The phone does **not** poll while open. A note Muse adds shows up when
-  Jot is next opened, or after a manual Sync now — not live while Bailey
-  stares at the app.
-- If Bailey edits a note on the phone and Muse edits the same note before
-  the phone syncs, the newer copy wins and the older edit is lost. The
-  phone reports this in Settings; Muse cannot see it happened.
-- If two phones ever shared one token, last-write-wins per note still
-  applies, but the snapshot logic assumes one phone. Jot is one phone.
-- The token is a bearer credential on the phone: anyone with the phone
+- The locked section, bank details and the key never leave the device they were typed on. The
+  locked section on the computer is separate from the phone's.
+- If the same note, shift or log line is changed in two places before they sync, the copy with
+  the newer `upd` wins and the older edit is lost. That's why `upd` must always be set.
+- A device that is closed or offline catches up when it next opens.
+- The key is a bearer credential on each device: anyone with the device
   unlocked and the token could read/write the private repo. That is the
   same trust level as the phone itself. Revoke the token if the phone is
   lost.
 
 ## Tests
 
-`node tests/run.mjs sync` — 27 checks against a pretend GitHub
-(fake `api.github.com` route): off by default, Muse note pulled on open,
-phone note pushed, delete propagates, merge rules, both-ways conflict
-keeps newer + is reported, bad token fails cleanly, token never in backup.
-Full suite: `node tests/run.mjs` — 206 passed, 0 failed (v35).
+`node tests/run.mjs sync link` covers the files, merging, two devices, the key and bank details
+staying put, photos over 1 MB and damaged files. Full suite: `node tests/run.mjs`.
 
 ## What changed (for Muse) — newest first
+
+- **v51 (26 Dec):** the big one.
+  1. Jot has a **computer layout** and links phone + computer with the same key, live both ways.
+  2. New two-way file **`jot-work.json`**: jobs, shifts, sheets, log book. Muse can log shifts now (rules above).
+  3. New note field **`steps`**; new repeats **`weekday`** and **`quarter`**.
+  4. New **log book** (`logs`) and **`paid`** date on sheets.
+  5. `devices` and `updatedBy` say which device wrote last. Keep `devices`; set `updatedBy` to `"muse"`.
+  6. Display only: Planner calendar, board, your year, choose shifts for a sheet, fill in usual shifts, spreadsheet export.
 
 - **v50 (20 Dec):** wording tidy only. The old Reminders-app Shortcut route is gone (`prefs.shortcut` is left as is and ignored). No data or sync change.
 

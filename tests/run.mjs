@@ -50,7 +50,7 @@ async function open({ notes = [], kinds, prefs = {}, w = 390, h = 844, insets, i
     localStorage.clear();
     localStorage.setItem('jot:notes', JSON.stringify(notes));
     if (kinds) localStorage.setItem('jot:kinds', JSON.stringify(kinds));
-    localStorage.setItem('jot:prefs', JSON.stringify({ morning: false, review: false, ...prefs }));
+    localStorage.setItem('jot:prefs', JSON.stringify({ morning: false, review: false, linkSkip: true, ...prefs }));
   }, { notes, kinds, prefs });
   await pg.reload(); await pg.waitForTimeout(500);
   const q = (f, a) => pg.evaluate(f, a);
@@ -909,6 +909,9 @@ const SUITES = {
           const body = JSON.parse(r.request().postData()); gh.copy = unb64(body.content); gh.copyAuth = r.request().headers().authorization;
           return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'c2' } }) });
         }
+        if (u.hostname === 'api.github.com' && /(jot-work\.json|contents\/)$/.test(u.pathname)) {   // hours file + folder list: see the link suite
+          return r.fulfill({ status: r.request().method() === 'OPTIONS' ? 200 : 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,PUT' }, contentType: 'application/json', body: '{}' });
+        }
         if (u.hostname === 'api.github.com') {
           if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, accept' }, body: '' });
           if (gh.failAuth) return r.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"message":"Bad credentials"}' });
@@ -935,7 +938,7 @@ const SUITES = {
         localStorage.clear();
         localStorage.setItem('jot:notes', JSON.stringify(notes));
         localStorage.setItem('jot:kinds', JSON.stringify({ shopping: [], todo: [], remember: [], question: [], idea: [] }));
-        localStorage.setItem('jot:prefs', JSON.stringify({ morning: false, review: false, ...prefs }));
+        localStorage.setItem('jot:prefs', JSON.stringify({ morning: false, review: false, linkSkip: true, ...prefs }));
         if (token) localStorage.setItem('jot:sync-token', JSON.stringify(token));
       }, { notes, prefs, token });
       await pg.goto('http://localhost/');
@@ -1017,7 +1020,7 @@ const SUITES = {
     gh.failAuth = true;
     const res = await o.q(() => window.__jotSync.now({ manual: true }));
     ok(res && res.ok === false && res.reason === 'auth', 'A rejected token returns auth, not a crash');
-    ok(await o.q(() => document.getElementById('sync-state').textContent.indexOf('did not accept the token') >= 0), 'Settings says the token was not accepted');
+    ok(await o.q(() => document.getElementById('sync-state').textContent.indexOf('did not accept the key') >= 0), 'Settings says the key was not accepted');
     ok((await o.saved()).some(x => x.id === 'm1'), 'A failed sync never wipes local notes');
     ok(o.errs.length === 0, 'No JS errors after a failed sync ' + o.errs.join(' | '));
     await o.ctx.close();
@@ -1444,10 +1447,234 @@ SUITES.keyboard = async () => {
   await o.ctx.close();
 };
 
+// v51: two linked devices sharing one pretend private store
+const WAIT = ms => new Promise(r => setTimeout(r, ms));
+function fakeStore() {
+  const files = {}; let n = 0; const log = { puts: 0, gets: 0, notModified: 0 };
+  const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,PUT', 'access-control-expose-headers': 'ETag, X-RateLimit-Remaining' };
+  const st = { files, log, key: 'good-key', readonly: false, offline: new Set(), beforePut: null,
+    json: f => files[f] ? JSON.parse(files[f].text) : null, set: (f, o) => { files[f] = { text: JSON.stringify(o), sha: 'sha' + (++n) }; } };
+  st.route = who => async r => {
+    const q = r.request(), u = new URL(q.url());
+    if (u.hostname !== 'api.github.com') return r.fallback();
+    if (st.offline.has(who)) return r.abort();
+    const out = (status, body, h) => r.fulfill({ status, headers: { ...H, ...h }, contentType: 'application/json', body: JSON.stringify(body) });
+    if (q.method() === 'OPTIONS') return out(200, {});
+    if (q.headers().authorization !== 'Bearer ' + st.key) return out(401, {});
+    if (q.method() === 'GET') {
+      log.gets++;
+      const blob = u.pathname.match(/git\/blobs\/(.+)$/);
+      if (blob) { const f = Object.values(files).find(x => x.sha === blob[1]); return out(200, { content: Buffer.from(f.text).toString('base64') }); }
+      const name = u.pathname.split('/contents/')[1];
+      if (!name) { const et = '"' + Object.values(files).map(x => x.sha).join('-') + '"';
+        if (q.headers()['if-none-match'] === et) { log.notModified++; return r.fulfill({ status: 304, headers: { ...H, etag: et } }); }
+        return out(200, Object.keys(files).map(k => ({ name: k, sha: files[k].sha })), { etag: et }); }
+      if (!files[name]) return out(404, {});
+      const big = files[name].text.length > 1e6;
+      return out(200, { sha: files[name].sha, size: files[name].text.length, encoding: big ? 'none' : 'base64', content: big ? '' : Buffer.from(files[name].text).toString('base64') });
+    }
+    if (st.readonly) return out(403, {});
+    const name = u.pathname.split('/contents/')[1], b = JSON.parse(q.postData());
+    if (st.beforePut) { const f = st.beforePut; st.beforePut = null; await f(name); }
+    if ((files[name] || {}).sha !== b.sha) return out(409, {});
+    log.puts++; files[name] = { text: Buffer.from(b.content, 'base64').toString('utf8'), sha: 'sha' + (++n) };
+    return out(200, { content: { sha: files[name].sha } });
+  };
+  return st;
+}
+async function device(st, who, { w = 390, h = 844, data = {}, desktop } = {}) {
+  const ctx = await browser.newContext(desktop ? { viewport: { width: w, height: h }, serviceWorkers: 'block' } : { ...devices['iPhone 13'], viewport: { width: w, height: h }, serviceWorkers: 'block' });
+  const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== 'localhost') return r.abort();
+    const f = path.join(APP, u.pathname === '/' ? 'index.html' : u.pathname); return fs.existsSync(f) ? r.fulfill({ path: f, contentType: u.pathname === '/' ? 'text/html' : undefined }) : r.fulfill({ status: 404, body: '' }); });
+  await pg.route('https://api.github.com/**', st.route(who));
+  await pg.goto('http://localhost/manifest.json');
+  await pg.evaluate(d => { for (const k in d) localStorage.setItem(k, JSON.stringify(d[k])); }, data);
+  await pg.goto('http://localhost/'); await pg.waitForTimeout(400);
+  return { ctx, pg, errs, q: (f, a) => pg.evaluate(f, a), sync: () => pg.evaluate(async () => { for (let i = 0; i < 20; i++) { const r = await syncNow({ quiet: true }); if (r.reason !== 'busy') return r; await new Promise(z => setTimeout(z, 150)); } }) };
+}
+SUITES.link = async () => {
+  const st = fakeStore(), P = { morning: false, review: false, lastBackup: today };
+  const job = { id: 'j1', name: 'Hotel', c: '#7fb4e0', kind: 'employed', rate: 12, start: '09:00', end: '13:00', brk: 0, to: 'Hotel', showPay: true };
+  const A = await device(st, 'phone', { data: { 'jot:sync-token': 'good-key', 'jot:prefs': { ...P, syncEnabled: true, me: { name: 'Test Person', bank: '11-22-33 99887766' }, accent: 'sage', tsNo: 4 },
+    'jot:kinds': { shopping: [], todo: ['Errand', 'Home'], remember: [], question: [], idea: ['Alpha'] }, 'jot:notes': [{ id: 'n1', text: 'Milk', type: 'shopping', done: false, ts: 1 }, { id: 'n2', text: 'Call vet', type: 'todo', kinds: ['Home'], done: false, ts: 2 }],
+    'jot:jobs': [job], 'jot:shifts': [{ id: 's1', job: 'j1', date: today, start: '09:00', end: '13:00', brk: 0, sent: null }] } });
+  await A.sync();
+  ok(st.json('jot-sync.json').notes.length === 2 && st.json('jot-work.json').shifts.length === 1, 'Phone sends notes and hours to the private store');
+  ok(!JSON.stringify(st.files).includes('99887766') && !JSON.stringify(st.files).includes('good-key'), 'Bank details and the key never leave the phone');
+  // copy key
+  await A.pg.evaluate(() => { window.__clip = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__clip = t; } }, configurable: true }); paintMore(); openSheet('more'); });
+  await A.pg.waitForTimeout(400); await A.pg.click('#sync-copy'); await A.pg.waitForTimeout(150);
+  ok(await A.q(() => window.__clip === 'good-key' && /Key copied/.test(document.getElementById('toast-t').textContent)), '"Copy key for another device" copies the key');
+  await A.q(() => closeSheet('more'));
+  // a new, empty computer
+  const B = await device(st, 'computer', { w: 1440, h: 900, desktop: true, data: { 'jot:prefs': P } });
+  await B.pg.waitForTimeout(400);
+  ok(await B.q(() => !!document.getElementById('link-new') && /Link this computer/.test(document.getElementById('link-new').textContent)), 'Empty computer offers "Link this computer"');
+  await B.pg.fill('#ln-key', 'wrong'); await B.pg.click('#ln-go'); await B.pg.waitForTimeout(500);
+  ok(await B.q(() => /expired or been deleted/.test(document.getElementById('ln-say').textContent) && !localStorage.getItem('jot:sync-token')), 'A wrong key says why, and is not kept');
+  await B.pg.fill('#ln-key', 'good-key'); await B.pg.click('#ln-go'); await B.pg.waitForTimeout(1800);
+  ok(await B.q(() => !document.getElementById('link-new') && notes.length === 2 && shifts.length === 1 && jobs.length === 1), 'Right key: notes, hours and jobs come across');
+  ok(await B.q(() => JSON.stringify(kindMap.idea) === '["Alpha"]' && JSON.stringify(kindMap.todo) === '["Errand","Home"]' && prefs.me.name === 'Test Person' && prefs.tsNo === 4 && !prefs.me.bank), 'Subcategories, your name and sheet numbers too (starter lists never win)');
+  // live, both ways
+  await B.q(() => { addText('todo', 'From the computer', ['Home']); });
+  await WAIT(9000);
+  ok(await A.q(() => notes.some(n => n.text === 'From the computer')), 'Added on the computer: on the phone within seconds, untouched');
+  await A.q(() => { shifts.push({ id: 's2', job: 'j1', date: today(), start: '14:00', end: '16:00', brk: 0, sent: null }); saveHours(); toggleTick('n1'); });
+  await WAIT(9000);
+  ok(await B.q(() => shifts.some(s => s.id === 's2') && notes.find(n => n.id === 'n1').done), 'Shift and tick on the phone: on the computer within seconds');
+  // a timesheet made on the phone with bank details
+  await A.q(() => { completeJob('j1'); }); await A.sync(); await B.sync();
+  ok(await B.q(() => sheets.length === 1 && sheets[0].no === 'TS-0005' && !sheets[0].me.bank && shifts.every(s => s.sent)), 'Timesheet reaches the computer without bank details');
+  await B.q(() => { sheets[0].paid = '2026-12-01'; saveHours(); }); await B.sync(); await A.sync();
+  ok(await A.q(() => sheets[0].paid === '2026-12-01' && sheets[0].me.bank === '11-22-33 99887766'), 'A change comes back and the phone keeps its bank details');
+  ok(await A.q(() => prefs.me.bank === '11-22-33 99887766'), 'Your saved payment details are untouched');
+  // clock
+  await A.q(() => clockIn('j1')); await A.sync(); await B.sync();
+  ok(await B.q(() => !!clockOn()), 'Clock in on the phone shows on the computer');
+  await B.q(() => { prefs.clock.at -= 3600e3; clockOut(); }); await B.sync(); await A.sync();
+  ok(await A.q(() => !clockOn() && shifts.length === 3), 'Clock out on the computer stops the phone and logs one shift');
+  // deleted subcategory stays deleted; deleted note too
+  await A.q(() => { kindMap.todo = ['Home']; saveKinds(); notes = notes.filter(n => n.id !== 'n1'); lsSet(K.notes, notes); }); await A.sync(); await B.sync();
+  ok(await B.q(() => JSON.stringify(kindMap.todo) === '["Home"]' && !notes.some(n => n.id === 'n1')), 'Deleted things stay deleted on both');
+  // same time, different items: nothing lost (one is beaten to it and retries)
+  await A.q(() => { addText('shopping', 'Eggs'); }); await B.q(() => { addText('shopping', 'Flour'); });
+  await Promise.all([A.sync(), B.sync()]); await A.sync(); await B.sync(); await A.sync();
+  const both = d => d.q(() => ['Eggs', 'Flour'].every(t => notes.some(n => n.text === t)));
+  ok(await both(A) && await both(B), 'Both add at the same moment: both kept');
+  // typing while it is being sent
+  st.beforePut = async () => { await A.q(() => { addText('shopping', 'Typed mid-send'); }); };
+  await A.q(() => { addText('shopping', 'First'); }); await A.sync();
+  ok(await A.q(() => notes.some(n => n.text === 'Typed mid-send') && notes.some(n => n.text === 'First')), 'Something typed while a sync is on its way is kept');
+  await A.sync(); ok(st.json('jot-sync.json').notes.some(n => n.text === 'Typed mid-send'), '...and sent next');
+  // offline
+  st.offline.add('phone'); await A.q(() => { addText('shopping', 'Offline thing'); }); const off = await A.sync();
+  ok(off.reason === 'offline' && await A.q(() => notes.some(n => n.text === 'Offline thing')), 'Offline: kept here');
+  st.offline.delete('phone'); await A.sync(); await B.sync();
+  ok(await B.q(() => notes.some(n => n.text === 'Offline thing')), 'Back online: sent');
+  // photos: file over 1 MB
+  await A.q(() => { notes[0].photos = ['data:image/jpeg;base64,' + 'A'.repeat(1200000)]; lsSet(K.notes, notes); }); await A.sync(); const big = await B.sync();
+  ok(big.ok && await B.q(() => notes.some(n => n.photos && n.photos[0].length > 1e6)), 'Photos sync, even when the file passes 1 MB');
+  // quiet when nothing changes
+  await A.sync(); await B.sync(); await WAIT(3000); const p0 = st.log.puts, m0 = st.log.notModified; await WAIT(11000);
+  ok(st.log.puts === p0 && st.log.notModified > m0, 'Nothing changed: nothing written, only free "not modified" checks');
+  ok(await B.q(() => /With your phone/.test(document.getElementById('side-link').textContent)), 'Computer says it is linked with your phone');
+  // odd remote data
+  st.files['jot-work.json'].text = '{"broken"'; const bad = await A.sync();
+  ok(bad.reason === 'badfile' && await A.q(() => shifts.length === 3), 'A damaged file changes nothing here');
+  ok(!A.errs.length && !B.errs.length, 'No errors (' + A.errs.concat(B.errs).join('; ') + ')');
+  await A.ctx.close(); await B.ctx.close();
+};
+
+// v51: planner, log book, steps, smarter dates, hours extras
+SUITES.v51 = async () => {
+  const o = await open({ kinds: { todo: ['Errand', 'Home'], shopping: [], remember: [], question: [], idea: [] }, prefs: { lastBackup: today, me: { name: 'Test Person' } }, notes: [
+    { id: 'a', text: 'Bins', type: 'todo', kinds: ['Home'], due: today, repeat: 'week', done: false, ts: 1, steps: [{ t: 'Black', done: true }] },
+    { id: 'b', text: 'Dentist', type: 'remember', due: dayOff(3), dueTime: '10:00', done: false, ts: 2 },
+    { id: 'c', text: 'See https://example.com/x page', type: 'todo', kinds: ['Home'], done: false, ts: 3 }] });
+  const { pg, q, errs, saved } = o;
+  // planner
+  await pg.tap('#h-plan'); await pg.waitForTimeout(300);
+  ok(await q(() => document.getElementById('lt-h').textContent === 'Planner' && !!document.querySelector('.cal') && /Dentist/.test(document.querySelector('.pl-list').textContent)), 'Planner: calendar and the next two weeks');
+  ok(await q(d => document.querySelector('[data-day="' + d + '"] span i') !== null, dayOff(3)) || dayOff(3).slice(0, 7) !== today.slice(0, 7), 'Days with something due have a dot');
+  ok(await q(d => /Bins/.test(document.querySelector('.pl-list').textContent) && datesIn(notes[0], today(), d).length >= 2, dayOff(14)), 'A repeating note shows on each of its days');
+  await q(d => { calPick = d; render(); }, dayOff(5)); await pg.fill('#pl-in', 'Pick up parcel 4pm'); await pg.tap('#pl-go'); await pg.waitForTimeout(200);
+  ok((await saved()).some(n => n.text === 'Pick up parcel' && n.due === dayOff(5) && n.dueTime === '16:00'), 'Add straight onto a day, time understood');
+  await pg.tap('#b-back'); await pg.waitForTimeout(350);
+  ok(await q(() => !document.body.classList.contains('in-lists') && !dueView), 'Back from the planner goes home, where you came from');
+  // dates
+  const P = t => q(x => parseWhen(x), t);
+  let r = await P('stretch every weekday 7am'); ok(r.repeat === 'weekday' && r.time === '07:00' && r.text === 'stretch', '"every weekday 7am"');
+  r = await P('oven in 20 mins'); ok(r.due && r.time && r.text === 'oven', '"in 20 mins"');
+  r = await P('filter every 3 months'); ok(r.repeat === 'quarter' && r.text === 'filter', '"every 3 months"');
+  r = await P('call gran this evening'); ok(r.due === today && r.time === '18:00', '"this evening"');
+  ok(await q(() => stepDate('2026-12-25', 'weekday') === '2026-12-28' && stepDate('2026-11-30', 'quarter') === '2027-02-28'), 'Weekdays skip the weekend; 3 months lands on a real day');
+  ok(await q(() => { const n = { ...notes[0], repeat: 'weekday', dueTime: '09:00', remind: 0 }; return icsFor(n).includes('BYDAY=MO,TU,WE,TH,FR'); }), 'Calendar gets the weekday repeat');
+  // steps
+  ok(await q(() => { const n = addText('todo', 'Pack:\n- socks\n- charger', ['Home']).last; return n.text === 'Pack' && n.steps.length === 2; }), 'Pasting a title and dashes makes one note with steps');
+  ok(await q(() => { const x = notes.length; addText('shopping', '- milk\n- eggs'); return notes.length === x + 2 && notes.some(n => n.text === 'milk'); }), 'Several plain lines still make several notes');
+  await q(() => openEdit('c')); await pg.waitForTimeout(400);
+  await pg.fill('#es-in', 'First bit'); await q(() => document.getElementById('es-add').click()); await q(() => document.querySelector('[data-es="0"]').click());
+  ok((await saved()).find(n => n.id === 'c').steps[0].done === true, 'Steps save the moment you tap');
+  await q(() => document.getElementById('e-save').click()); await pg.waitForTimeout(300);
+  ok((await saved()).find(n => n.id === 'c').steps.length === 1, 'Saving the note keeps its steps');
+  await q(() => showLists('todo')); await pg.waitForTimeout(300);
+  ok(await q(() => /1\/1/.test(document.querySelector('#list .row[data-id="c"]').textContent) && document.querySelector('#list .row[data-id="c"] a.lnk').href === 'https://example.com/x'), 'Row shows step progress and a tappable link');
+  await q(() => toggleTick('a')); const a = (await saved()).find(n => n.id === 'a');
+  ok(a.due === dayOff(7) && !a.steps[0].done, 'Repeating note rolls on and its steps reset');
+  // log book
+  await q(() => { jobs = [{ id: 'j', name: 'Hotel', c: '#7fb4e0', kind: 'employed', rate: 10, start: '09:00', end: '13:00', brk: 0, days: [0, 1, 2, 3, 4, 5, 6] }]; shifts = [{ id: 's0', job: 'j', date: ymd(addDays(new Date(), -5)), start: '09:00', end: '13:00', brk: 0, sent: null, note: 'left keys' }]; saveHours(); showHome(); }); await pg.waitForTimeout(400);
+  await pg.tap('#h-log'); await pg.waitForTimeout(300); await pg.fill('#lb-in', 'Boiler fixed'); await pg.tap('#lb-add'); await pg.waitForTimeout(200);
+  ok(await q(() => logs.some(l => l.text === 'Boiler fixed') && /Boiler fixed/.test(document.getElementById('list').textContent) && /Bins/.test(document.getElementById('list').textContent) && /Hotel/.test(document.getElementById('list').textContent)), 'Log book: your entry, what you ticked and your shifts together');
+  await pg.fill('#lb-in', 'half typed'); await q(() => render());
+  ok(await q(() => document.getElementById('lb-in').value === 'half typed' && document.activeElement.id === 'lb-in'), 'A refresh never wipes what you\'re typing');
+  await q(() => { logText = ''; document.querySelector('[data-lbedit]').click(); }); await pg.fill('#lb-ed', 'Boiler fixed, new valve'); await pg.tap('#lb-ed-s');
+  ok(await q(() => logs.some(l => l.text === 'Boiler fixed, new valve')), 'Entries can be edited');
+  await q(() => { const n = notes.find(x => x.text === 'milk'); n.done = true; n.doneAt = Date.now(); lsSet(K.notes, notes); clearShop(); render(); });
+  ok(await q(() => !notes.some(n => n.text === 'milk') && /milk/.test(document.getElementById('list').textContent)), 'Cleared items stay in the log book');
+  ok(await q(() => JSON.parse(backupText()).logs.length === logs.length), 'Log book is in backups');
+  // search
+  await q(() => { showLists('all'); searching = true; query = 'keys'; render(); });
+  ok(await q(() => /Hotel/.test(document.getElementById('list').textContent)), 'Search finds words in shift notes');
+  // hours: missed shifts, choosing, paid, year
+  await q(() => { openHours(); hoursWeek = 0; }); await pg.waitForTimeout(200);
+  const miss = await q(() => missedShifts([-4, -3, -2, -1, 0].map(n => ymd(addDays(new Date(), n)))).length);
+  ok(miss === 4, 'Spots usual shifts not logged on past days, never today (' + miss + ')');
+  await q(() => fillWeek([-4, -3, -2, -1].map(n => ymd(addDays(new Date(), n))))); ok(await q(() => shifts.length === 5), 'One tap fills them in');
+  await q(() => { pickOpen('j'); }); await pg.waitForTimeout(150); await q(() => { document.querySelectorAll('[data-pk]')[0].click(); }); await q(() => document.getElementById('pk-go').click()); await pg.waitForTimeout(200);
+  ok(await q(() => sheets.length === 1 && sheets[0].rows.length === 4 && unsentOf('j').length === 1), 'Choose shifts: only the ticked ones go on the timesheet');
+  await q(() => document.getElementById('sh-paid').click()); ok(await q(() => sheets[0].paid === today()), 'Mark a timesheet as paid');
+  await q(() => { shifts.push({ id: 'tx', job: 'j', date: taxStart(0) + '-04-05', start: '09:00', end: '10:00', brk: 0, sent: null }, { id: 'ty', job: 'j', date: taxStart(0) + '-04-06', start: '09:00', end: '10:00', brk: 0, sent: null }); saveHours(); });
+  ok(await q(() => { const l = yearData(0).list.map(s => s.id); return l.includes('ty') && !l.includes('tx') && yearData(-1).list.some(s => s.id === 'tx'); }), 'Tax year starts on 6 April');
+  ok(await q(() => { const c = hoursCSV([{ ...shifts[0], note: '=2+2, "x"' }]); return c.split('\r\n').length === 2 && c.includes("\"'=2+2, \"\"x\"\"\""); }), 'Spreadsheet is safe and well formed');
+  await q(() => hoursGo('totals')); ok(await q(() => /Tax year/.test(document.getElementById('hr-body').textContent)), 'Your year opens');
+  // old data: nothing new needed
+  ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
+  await o.ctx.close();
+};
+SUITES.computer = async () => {
+  const st = fakeStore(), n = (id, text, type, x) => ({ id, text, type, done: false, ts: 5, ...x });
+  const B = await device(st, 'c', { w: 1440, h: 900, desktop: true, data: { 'jot:prefs': { morning: false, review: false, linkSkip: true, lastBackup: today }, 'jot:kinds': { shopping: [], todo: ['Errand', 'Home'], remember: [], question: [], idea: [] },
+    'jot:notes': [n('a', 'Alpha', 'todo', { kinds: ['Home'] }), n('b', 'Beta', 'todo', { kinds: ['Errand'], due: today }), n('c', 'Milk', 'shopping')] } });
+  const { pg, q, errs } = B, W = ms => pg.waitForTimeout(ms);
+  ok(await q(() => isPc() && getComputedStyle(document.getElementById('side')).display === 'flex' && getComputedStyle(document.getElementById('dock')).display === 'none' && /Beta/.test(document.getElementById('pc-main').textContent)), 'Computer: sidebar, no phone dock, today on home');
+  for (const id of ['plan', 'log', 'hours', 'l:all', 'l:todo', 'home']) { await pg.click('[data-go="' + id + '"]'); await W(150); ok(await q(i => pageNow() === i && document.querySelector('.sd.on').dataset.go === i, id), 'Sidebar opens ' + id); }
+  await pg.click('[data-go="l:todo"]'); await pg.click('#list .row[data-id="a"] .body'); await W(400);
+  ok(await q(() => document.body.classList.contains('editing') && document.getElementById('list').getBoundingClientRect().right <= document.getElementById('edit').getBoundingClientRect().left), 'A note opens beside the list, not over it');
+  await pg.fill('#e-text', 'Alpha changed'); await pg.click('#list .row[data-id="b"] .body'); await W(200);
+  ok(await q(() => notes.find(n => n.id === 'a').text === 'Alpha changed' && document.getElementById('e-text').value === 'Beta'), 'Typing saves itself when you move to another note');
+  await pg.fill('#e-text', 'Beta changed'); await W(800); ok(await q(() => JSON.parse(localStorage.getItem('jot:notes')).find(n => n.id === 'b').text === 'Beta changed'), '...and as you type');
+  await pg.fill('#e-text', ''); await q(() => document.activeElement.blur()); await pg.keyboard.press('Escape'); await W(200);
+  ok(await q(() => !document.body.classList.contains('editing') && notes.find(n => n.id === 'b').text === 'Beta changed'), 'Emptying a note and closing keeps the last words');
+  await pg.keyboard.press('Control+k'); await pg.keyboard.type('alpha'); await pg.keyboard.press('Enter'); await W(300);
+  ok(await q(() => document.getElementById('e-text').value === 'Alpha changed'), 'Ctrl+K finds and opens a note');
+  await q(() => sheetBack('edit')); await pg.keyboard.press('Control+k'); await pg.keyboard.type('ring vet tomorrow 3pm'); await pg.keyboard.press('Enter'); await W(300);
+  ok(await q(t => notes.some(n => n.text === 'ring vet' && n.due === t && n.dueTime === '15:00'), dayOff(1)), 'Ctrl+K adds from a sentence, date understood');
+  await q(() => { if (document.body.classList.contains('editing')) sheetBack('edit'); }); await pg.keyboard.press('5'); await W(200);
+  ok(await q(() => document.getElementById('list').classList.contains('board') && document.getElementById('lt-h').textContent === 'Board'), 'Key 5: the board');
+  await pg.keyboard.press('n'); ok(await q(() => document.activeElement.id === 'cap'), 'Key N: ready to type');
+  await pg.keyboard.type('n5 plain text'); ok(await q(() => document.getElementById('cap').value === 'n5 plain text' && pageNow() === 'l:all'), 'Shortcuts stay quiet while you type'); await pg.fill('#cap', '');
+  await pg.dragAndDrop('#list .row[data-id="c"] .txt', '[data-go="l:remember"]'); await W(300);
+  ok(await q(() => notes.find(n => n.id === 'c').type === 'remember'), 'Drag a note onto a list to move it');
+  await pg.click('#list .row[data-id="a"] .txt', { button: 'right' }); await W(300);
+  ok(await q(() => { const r = document.getElementById('qa-card').getBoundingClientRect(); return document.getElementById('qa').classList.contains('on') && r.right <= innerWidth && r.bottom <= innerHeight; }), 'Right-click opens quick actions, on screen'); await pg.keyboard.press('Escape');
+  // second tab on the same computer
+  const p2 = await B.ctx.newPage(); await p2.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== 'localhost') return r.abort(); const f = path.join(APP, u.pathname === '/' ? 'index.html' : u.pathname); return r.fulfill({ path: f }); }); await p2.goto('http://localhost/'); await p2.waitForTimeout(400);
+  await p2.evaluate(() => { addText('shopping', 'From tab two'); }); await W(500); ok(await q(() => notes.some(n => n.text === 'From tab two')), 'Two tabs share one copy'); await p2.close();
+  // narrow it: the phone layout, same page
+  await pg.setViewportSize({ width: 700, height: 900 }); await W(300);
+  ok(await q(() => !isPc() && getComputedStyle(document.getElementById('dock')).display !== 'none' && getComputedStyle(document.getElementById('side')).display === 'none'), 'Narrow window: the phone layout');
+  for (const [w, h] of [[1000, 700], [1280, 720], [1920, 1080]]) { await pg.setViewportSize({ width: w, height: h }); await W(200); let bad = [];
+    for (const id of ['home', 'plan', 'log', 'hours', 'l:all', 'l:todo']) { await q(i => goPage(i), id); await W(80); if (await q(() => document.documentElement.scrollWidth > innerWidth + 1)) bad.push(id); }
+    ok(!bad.length, 'Nothing runs off the side at ' + w + ' wide ' + bad.join()); }
+  ok(!errs.length, 'No errors (' + errs.join('; ') + ')');
+  await B.ctx.close();
+};
+
 for (const [name, fn] of Object.entries(SUITES)) {
   if (ONLY.length && !ONLY.includes(name)) continue;
   console.log('\n' + name);
-  try { await fn(); } catch (e) { fail++; console.log('  FAIL suite crashed: ' + e.message.split('\n')[0]); }
+  try { await fn(); } catch (e) { fail++; console.log('  FAIL suite crashed: ' + (process.env.STACK ? e.stack : '') + e.message.split('\n')[0]); }
 }
 await browser.close();
 console.log(`\n${pass} passed, ${fail} failed`);
