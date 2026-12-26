@@ -1,0 +1,5 @@
+2026-12-26T18:50:09Z ok: https://hq-live.bailey-walsh.workers.dev
+--- live check
+message between two devices: ok, 19 ms
+ping: ok
+words box: ok
