@@ -27,6 +27,8 @@ Read this first in any chat about Jot. The full handover is imported below.
 - No zip, no attachments needed: this repo *is* the current Jot.
 - Before every push: run `node tests/run.mjs`, add tests for anything new,
   and bump the version on line 1 of `sw.js` (`const CACHE = 'jot-vNN'`).
+  GitHub runs the tests on every push too (`.github/workflows/tests.yml`): read any open
+  "Jot tests failed" issue before a change.
 - Commit message = the version, e.g. `v35`. Add the change notes to the top of
   `_source/HISTORY.md` in the same commit (update `JOT_handover.md` only if the current state changed).
 - Rolling back = revert the last commit. Every version stays in the history.
