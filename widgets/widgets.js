@@ -177,8 +177,9 @@ function coachBig(d){
 }
 function tiles(bg, app, list, tileBg){
   const w = base(bg); w.setPadding(14, 14, 14, 14);
-  text(w, 'ADD', F.b(11), MUTED); w.addSpacer(8);
-  const r = row(w);
+  w.addSpacer(); const mid = row(w); mid.addSpacer(); const g = col(mid); mid.addSpacer();   // centred on every iPhone width
+  text(g, 'ADD', F.b(11), MUTED); g.addSpacer(8);
+  const r = row(g);
   list.forEach(([label, symbol, color, hash], i) => {
     if(i) r.addSpacer(8);
     const t = r.addStack(); t.layoutVertically(); t.size = new Size(96, 96); t.backgroundColor = C(tileBg);
