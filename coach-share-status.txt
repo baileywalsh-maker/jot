@@ -1,12 +1,12 @@
-2026-12-18T12:14:05Z ok: https://coach-share.bailey-walsh.workers.dev (answers 200)
+2026-12-31T11:27:29Z ok: https://coach-share.bailey-walsh.workers.dev (answers 200)
 --- live check
-register: 200 {"code":"Q8RCFX"}
+register: 200 {"code":"DWXQD8"}
 view unknown code: 404 {"error":"no such code"}
 trainer request: 200 {"status":"pending"}
-client state: 200 {"trainer":null,"pending":{"name":"Probe","at":1797596045811},"notes":[],"edit":false,"queue":[],"v":"do-1"}
+client state: 200 {"trainer":null,"pending":{"name":"Probe","at":1798716450663},"notes":[],"edit":false,"queue":[],"v":"do-3"}
 client allow: 200 {"ok":true,"trainer":{"name":"Probe"}}
-trainer view: 200 {"status":"ok","at":null,"data":null,"notes":[],"edit":false,"queue":[],"seen":1797596045863,"v":"do-1"}
+trainer view: 200 {"status":"ok","at":null,"data":null,"notes":[],"edit":false,"queue":[],"seen":1798716450733,"client":{"timeZone":"Australia/Sydney","today":"2026-12-31","local
 client edit on: 200 {"ok":true,"edit":true}
-trainer change: 200 {"ok":true,"change":{"op":"add","d":"2026-12-18","entry":{"name":"Probe","meal":"Lunch"},"cid":"probe1","id":"mxsy9u5l0iaz","at":1797596046057,"by":"Probe"}}
+trainer change: 200 {"ok":true,"change":{"op":"add","d":"2026-12-31","entry":{"name":"Probe","meal":"Dinner"},"cid":"probe1","id":"mybhc06ag6ow","at":1798716451042,"by":"Probe"},"m
 client stop: 200 {"ok":true}
 photos: 171/172 have a picture; none for: Asparagus as food
