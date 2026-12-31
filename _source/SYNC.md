@@ -252,3 +252,5 @@ staying put, photos over 1 MB and damaged files. Full suite: `node tests/run.mjs
 
 
 - **v53:** new read-only file `jot-widget.json` (summary for the iPhone widgets), rewritten by the app after a sync. Muse should not edit it. No note or field changes.
+
+- **Widgets:** `widgets/widgets.js` (+ `loader.js`) are the iPhone widgets for all three apps, run in Scriptable. They only read each app's summary file. Not part of the Jot app.
