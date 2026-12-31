@@ -250,3 +250,5 @@ staying put, photos over 1 MB and damaged files. Full suite: `node tests/run.mjs
 - **v37–v38 (21 Nov):** work moved off home into Hours (a full screen). No sync change.
 - **v36 (20 Nov):** Hours page tabs. No sync change.
 
+
+- **v53:** new read-only file `jot-widget.json` (summary for the iPhone widgets), rewritten by the app after a sync. Muse should not edit it. No note or field changes.

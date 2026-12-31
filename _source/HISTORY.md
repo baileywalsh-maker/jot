@@ -2,6 +2,10 @@
 
 Current state and rules live in `JOT_handover.md`.
 
+## v53 (31 Dec 2026): iPhone widgets
+- Links `#todo` `#shop` `#idea` open that list ready to type.
+- After a sync the app writes `jot-widget.json` in jot-sync (read-only summary for the widgets).
+
 ## Newest first
 - v52 (26 Dec): **logo on the computer.** The phone logo redrawn as a vector (`icon.svg`): browser tab (`favicon.ico` for older
   browsers), sidebar and link screen (`.logo`), and rounded `icon-round-192/512.png` for the installed app. The square icons are

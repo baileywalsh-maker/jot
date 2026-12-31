@@ -909,7 +909,7 @@ const SUITES = {
           const body = JSON.parse(r.request().postData()); gh.copy = unb64(body.content); gh.copyAuth = r.request().headers().authorization;
           return r.fulfill({ status: 200, headers: H, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'c2' } }) });
         }
-        if (u.hostname === 'api.github.com' && /(jot-work\.json|contents\/)$/.test(u.pathname)) {   // hours file + folder list: see the link suite
+        if (u.hostname === 'api.github.com' && /(jot-work\.json|jot-widget\.json|contents\/)$/.test(u.pathname)) {   // hours file + folder list: see the link suite
           return r.fulfill({ status: r.request().method() === 'OPTIONS' ? 200 : 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,PUT' }, contentType: 'application/json', body: '{}' });
         }
         if (u.hostname === 'api.github.com') {
@@ -1505,6 +1505,8 @@ SUITES.link = async () => {
     'jot:jobs': [job], 'jot:shifts': [{ id: 's1', job: 'j1', date: today, start: '09:00', end: '13:00', brk: 0, sent: null }] } });
   await A.sync();
   ok(st.json('jot-sync.json').notes.length === 2 && st.json('jot-work.json').shifts.length === 1, 'Phone sends notes and hours to the private store');
+  await new Promise(r => setTimeout(r, 600)); const wg = st.json('jot-widget.json');
+  ok(!!wg && wg.shop.top.includes('Milk') && wg.week.mins === 240 && wg.week.pay === 48 && !JSON.stringify(wg).includes('good-key'), 'Widget summary is written with the list and week pay');
   ok(!JSON.stringify(st.files).includes('99887766') && !JSON.stringify(st.files).includes('good-key'), 'Bank details and the key never leave the phone');
   // copy key
   await A.pg.evaluate(() => { window.__clip = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__clip = t; } }, configurable: true }); paintMore(); openSheet('more'); });

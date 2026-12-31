@@ -6511,7 +6511,7 @@ function showReview(){
 // New version -> "Updating Jot…" screen, sync first (so nothing is lost), then reload
 // (the page always loads fresh from the internet, so a reload is the update).
 // Same version -> sync with Muse, re-check reminders, redraw, and say so.
-const JOT_VERSION = 'jot-v52';   // must match line 1 of sw.js (a test checks)
+const JOT_VERSION = 'jot-v53';   // must match line 1 of sw.js (a test checks)
 let ptrBusy = false;
 async function latestVersion(){
   try{
@@ -7133,6 +7133,56 @@ window.addEventListener('online', ()=> syncPush(true));
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
+
+// ---------- v53: iPhone widgets ----------
+// Links (#todo #shop #idea) open that list ready to type, and jot-widget.json in the sync space holds
+// the numbers the widgets show. Read-only: nothing saved on the device changes.
+function wgData(){
+  const open = t => sortNotes(notes.filter(n=> n.type === t && !n.done));
+  const td = open('todo'), sh = open('shopping');
+  const got = notes.filter(n=> n.type === 'shopping' && n.done).length;
+  const ws = weekStartMon(new Date());
+  const days = Array.from({length:7}, (_,i)=>{ const d = new Date(ws); d.setDate(d.getDate()+i); return ymd(d); });
+  const wk = days.map(x=> monthSum(x, x));
+  return {day: today(), todo: {count: td.length, top: td.slice(0,2).map(n=>n.text)},
+    shop: {count: sh.length, got, top: sh.slice(0,4).map(n=>n.text)},
+    week: {start: days[0], mins: wk.reduce((a,x)=>a+x.mins,0), pay: Math.round(wk.reduce((a,x)=>a+x.pay,0)*100)/100, days: wk.map(x=>x.mins)}};
+}
+let wgLast = '';
+async function wgPush(){
+  try{
+    const token = syncToken(); if(!token || !prefs.syncEnabled) return;
+    const o = wgData(), sig = JSON.stringify(o); if(sig === wgLast) return;
+    const url = GH_DIR + 'jot-widget.json';
+    const head = {'Authorization':'Bearer ' + token, 'Accept':'application/vnd.github+json', 'Content-Type':'application/json'};
+    const have = await fetch(url, {headers: head, cache: 'no-store'});
+    if(have.status !== 200 && have.status !== 404) return;
+    let sha = null, same = false;
+    if(have.status === 200){
+      const j = await have.json(); sha = j.sha;
+      try{ const old = JSON.parse(decodeURIComponent(escape(atob(String(j.content).replace(/\n/g, ''))))); delete old.at; same = JSON.stringify(old) === sig; }catch(e){}
+    }
+    if(!same){
+      const body = {message: 'Jot widgets', content: btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({at: new Date().toISOString()}, o)))))};
+      if(sha) body.sha = sha;
+      const r = await fetch(url, {method: 'PUT', headers: head, body: JSON.stringify(body)});
+      if(!r.ok) return;
+    }
+    wgLast = sig;
+  }catch(e){}   // the widgets are a nicety: never in the way of a sync
+}
+(function(){
+  const run = syncNow;
+  syncNow = async function(opts){ const r = await run.apply(this, arguments); if(r && r.ok) await wgPush(); return r; };
+})();
+function wgGo(){
+  const t = {'#todo':'todo', '#shop':'shopping', '#idea':'idea'}[location.hash]; if(!t) return;
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  if(inHours()) leaveHours();
+  showLists(t); picked = t; paintTypes(); setTimeout(()=> $('cap').focus(), 60);
+}
+window.addEventListener('hashchange', wgGo);
+setTimeout(wgGo, 700);
 </script>
 </body>
 </html>
