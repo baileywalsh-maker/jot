@@ -45,13 +45,23 @@ async function openApp(app, go){
   const wv = new WebView(), loading = wv.loadURL(site + hash).catch(() => null);
   let closed = false;
   const shown = wv.present(true).then(() => { closed = true; });
+  // A full-screen note over the page, so a first load never looks like an empty app.
+  const note = (t, sub, done) => inPage(wv, 'let n=document.getElementById("bw-note");if(!n){n=document.createElement("div");n.id="bw-note";n.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#0c0e12;color:#f1eee8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;font:600 20px/1.35 -apple-system,system-ui,sans-serif";n.innerHTML="<div id=bw-t></div><div id=bw-s style=\'font:400 15px/1.5 -apple-system,system-ui,sans-serif;color:#98a0ab;margin-top:10px;max-width:300px\'></div><button id=bw-x style=\'display:none;margin-top:26px;border:0;border-radius:14px;padding:13px 24px;background:#262b33;color:#f1eee8;font:600 15px -apple-system,system-ui,sans-serif\'>Close this note</button>";document.body.appendChild(n);document.getElementById("bw-x").onclick=()=>n.remove();}' +
+    'document.getElementById("bw-t").textContent=' + JSON.stringify(t) + ';document.getElementById("bw-s").textContent=' + JSON.stringify(sub) + ';document.getElementById("bw-x").style.display=' + (done ? '"block"' : '"none"') + ';clearInterval(window.__bwT);' +
+    (done ? '' : 'window.__bwT=setInterval(()=>{const g=window.museSyncProg,s=document.getElementById("bw-s");if(g&&s&&g.total)s.textContent="Keep this open. "+Math.round(100*g.done/g.total)+"%";},300);') + 'return 1;', 5000);
+  const WHY = {offline: 'No connection. Close this and try again when you\'re online.', dead: 'GitHub says this key has expired or been deleted. Copy a fresh one from ' + A.name + ' and save it in the Widgets menu.',
+    no: 'This key can\'t open your ' + A.name + ' data. Copy it from ' + A.name + ' itself and save it in the Widgets menu.', readonly: 'This key can read but not save. It needs Contents: Read and write on GitHub.'};
   const setUp = (async () => {
     await loading; await later(400);
-    const linked = await inPage(wv, 'return ' + TOKEN[app] + ' ? "yes" : "no";', 8000);
+    // COACH also counts as not set up if an earlier first load was cut short.
+    const linked = await inPage(wv, app === 'coach' ? 'return museSyncToken() && museSyncState().lastSync ? "yes" : "no";' : 'return ' + TOKEN[app] + ' ? "yes" : "no";', 8000);
     if(linked !== 'no' || closed) return;
-    if(!Keychain.contains('bw-key-' + app)) return;      // the app's own "link this phone" screen is showing
-    const r = await inPage(wv, 'return await linkWith(' + JSON.stringify(Keychain.get('bw-key-' + app)) + ');', 180000);
-    if(r === 'ok' && !closed) await wv.loadURL(site + '?linked=1' + hash).catch(() => null);
+    if(!Keychain.contains('bw-key-' + app)) return note('Add your ' + A.name + ' key', 'Close this, press play on Widgets in Scriptable, and tap ' + A.name + ' key.', true);
+    await note('Bringing your ' + A.name + ' across', 'First time only. Keep this open.');
+    const r = await inPage(wv, 'return await linkWith(' + JSON.stringify(Keychain.get('bw-key-' + app)) + ');', 900000);
+    if(closed) return;
+    if(r === 'ok') await wv.loadURL(site + '?linked=1' + hash).catch(() => null);
+    else await note(A.name + ' didn\'t come across', (WHY[r] || 'Close this and open it again to carry on (' + (r || 'too slow') + ').') + ' Your data is safe in your normal ' + A.name + '.', true);
   })();
   await shown;
   // Closing: send anything just added before the page goes away. If there's no signal it waits in the page and goes next time.
