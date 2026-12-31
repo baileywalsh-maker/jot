@@ -5,9 +5,9 @@
 
 const OWNER = 'baileywalsh-maker';
 const APPS = {
-  coach:  {name: 'COACH',  repo: 'coach-sync',  file: 'widget.json',        path: 'COACH',  icon: 'COACH'},
-  ledger: {name: 'Ledger', repo: 'ledger-sync', file: 'ledger-widget.json', path: 'LEDGER', icon: 'LEDGER'},
-  jot:    {name: 'Jot',    repo: 'jot-sync',    file: 'jot-widget.json',    path: 'jot',    icon: 'jot'}
+  coach:  {name: 'COACH',  repo: 'coach-sync',  file: 'widget.json',        host: 'coach.bailey-walsh.workers.dev'},
+  ledger: {name: 'Ledger', repo: 'ledger-sync', file: 'ledger-widget.json', host: 'ledger.bailey-walsh.workers.dev'},
+  jot:    {name: 'Jot',    repo: 'jot-sync',    file: 'jot-widget.json',    host: OWNER + '.github.io/jot'}
 };
 const WIDGETS = [
   ['coach', 'COACH today', 'large', 'coach'], ['coach-add', 'COACH add', 'medium', 'coach'],
@@ -27,7 +27,7 @@ const WHITE = C('#f1eee8'), MUTED = C('#98a0ab'), LINE = C('#2a2f3a');
 // ---------- where taps go ----------
 const linkMode = () => Keychain.contains('bw-links') ? Keychain.get('bw-links') : 'app';
 function link(app, hash){
-  const u = OWNER + '.github.io/' + APPS[app].path + '/' + (hash || '');
+  const u = APPS[app].host + '/' + (hash || '');   // each app needs its own address: iOS can't tell apart apps that share one
   return (linkMode() === 'web' ? 'https://' : 'webapp://') + u;
 }
 
@@ -280,7 +280,7 @@ async function menu(){
   for(;;){
     const have = k => Keychain.contains('bw-key-' + k) ? '✓ ' : '';
     const i = await ask('Widgets', 'Paste each key once. It stays in this iPhone\'s Keychain.',
-      [have('coach') + 'COACH key', have('ledger') + 'Ledger key', have('jot') + 'Jot key', 'Preview a widget', 'Test a tap link', 'Taps open: ' + (linkMode() === 'web' ? 'Safari' : 'Home Screen app')]);
+      [have('coach') + 'COACH key', have('ledger') + 'Ledger key', have('jot') + 'Jot key', 'Preview a widget', 'Taps open: ' + (linkMode() === 'web' ? 'Safari' : 'Home Screen app')]);
     if(i < 0) return;
     if(i < 3){
       const k = ['coach', 'ledger', 'jot'][i], a = new Alert();
@@ -290,9 +290,6 @@ async function menu(){
     }else if(i === 3){
       const j = await ask('Preview', 'Pick one', WIDGETS.map(x => x[1]));
       if(j >= 0){ const w = await build(WIDGETS[j][0]), s = WIDGETS[j][2]; await (s === 'small' ? w.presentSmall() : s === 'large' ? w.presentLarge() : w.presentMedium()); }
-    }else if(i === 4){
-      const j = await ask('Test a link', 'It should open the app itself, not Safari.', ['COACH food', 'Ledger check-in', 'Jot to-do']);
-      if(j >= 0){ Safari.open(link(['coach', 'ledger', 'jot'][j], ['#food', '#checkin', '#todo'][j])); return; }
     }else Keychain.set('bw-links', linkMode() === 'web' ? 'app' : 'web');
   }
 }

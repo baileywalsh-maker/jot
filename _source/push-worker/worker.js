@@ -12,7 +12,7 @@
 // Storage: one KV value "state" = {devices:{[id]:{sub, rem:[{id,at}], sent:{[id]:at}, seen}}}
 // so the every-minute check is a single KV read (fits the free plan easily).
 
-const ORIGINS = ['https://baileywalsh-maker.github.io'];
+const ORIGINS = ['https://baileywalsh-maker.github.io', 'https://coach.bailey-walsh.workers.dev', 'https://ledger.bailey-walsh.workers.dev'];
 const MAX_REM = 500;
 const LATE_MS = 15 * 60000;          // a buzz missed by more than this is skipped
 const STALE_MS = 60 * 86400000;      // devices not heard from in 60 days are dropped
