@@ -25,10 +25,37 @@ const F = {
 const WHITE = C('#f1eee8'), MUTED = C('#98a0ab'), LINE = C('#2a2f3a');
 
 // ---------- where taps go ----------
-const linkMode = () => Keychain.contains('bw-links') ? Keychain.get('bw-links') : 'app';
+// iOS has no dependable link into a Home Screen web app (webapp:// opens the wrong one), so a tap runs
+// this script again and it shows the real app full screen, in step with the others through its own sync.
 function link(app, hash){
-  const u = APPS[app].host + '/' + (hash || '');   // each app needs its own address: iOS can't tell apart apps that share one
-  return (linkMode() === 'web' ? 'https://' : 'webapp://') + u;
+  const go = String(hash || '').replace('#', '');
+  let u; try{ u = URLScheme.forRunningScript(); }catch(e){}
+  if(!u) u = 'scriptable:///run/' + encodeURIComponent(Script.name());
+  return u + (u.includes('?') ? '&' : '?') + 'app=' + app + (go ? '&go=' + go : '');
+}
+const later = ms => new Promise(done => Timer.schedule(ms, false, () => done(null)));
+// Runs in the app's own page. The key goes only to the app it belongs to, exactly like pasting it in.
+const inPage = (wv, body, ms) => Promise.race([
+  wv.evaluateJavaScript('(async()=>{let out=null;try{out=await(async()=>{' + body + '})();}catch(e){out="error";}completion(out);})();null', true).catch(() => null), later(ms)]);
+const TOKEN = {coach: 'museSyncToken()', ledger: 'syncToken()', jot: 'syncToken()'};
+const SYNC  = {coach: 'museSyncNow', ledger: 'syncNow', jot: 'syncNow'};
+async function openApp(app, go){
+  const A = APPS[app]; if(!A) return;
+  const hash = /^[a-z]{1,12}$/.test(go || '') ? '#' + go : '', site = 'https://' + A.host + '/';
+  const wv = new WebView(), loading = wv.loadURL(site + hash).catch(() => null);
+  let closed = false;
+  const shown = wv.present(true).then(() => { closed = true; });
+  const setUp = (async () => {
+    await loading; await later(400);
+    const linked = await inPage(wv, 'return ' + TOKEN[app] + ' ? "yes" : "no";', 8000);
+    if(linked !== 'no' || closed) return;
+    if(!Keychain.contains('bw-key-' + app)) return;      // the app's own "link this phone" screen is showing
+    const r = await inPage(wv, 'return await linkWith(' + JSON.stringify(Keychain.get('bw-key-' + app)) + ');', 180000);
+    if(r === 'ok' && !closed) await wv.loadURL(site + '?linked=1' + hash).catch(() => null);
+  })();
+  await shown;
+  // Closing: send anything just added before the page goes away. If there's no signal it waits in the page and goes next time.
+  await inPage(wv, 'if(!' + TOKEN[app] + ') return "no";for(let i=0;i<8;i++){const r=await ' + SYNC[app] + '({auto:true,quiet:true});if(!r||r.reason!=="busy")return r&&r.ok?"ok":"kept";await new Promise(z=>setTimeout(z,500));}return "kept";', 12000);
 }
 
 // ---------- data ----------
@@ -280,7 +307,7 @@ async function menu(){
   for(;;){
     const have = k => Keychain.contains('bw-key-' + k) ? '✓ ' : '';
     const i = await ask('Widgets', 'Paste each key once. It stays in this iPhone\'s Keychain.',
-      [have('coach') + 'COACH key', have('ledger') + 'Ledger key', have('jot') + 'Jot key', 'Preview a widget', 'Taps open: ' + (linkMode() === 'web' ? 'Safari' : 'Home Screen app')]);
+      [have('coach') + 'COACH key', have('ledger') + 'Ledger key', have('jot') + 'Jot key', 'Preview a widget', 'Open COACH', 'Open Ledger', 'Open Jot']);
     if(i < 0) return;
     if(i < 3){
       const k = ['coach', 'ledger', 'jot'][i], a = new Alert();
@@ -290,12 +317,14 @@ async function menu(){
     }else if(i === 3){
       const j = await ask('Preview', 'Pick one', WIDGETS.map(x => x[1]));
       if(j >= 0){ const w = await build(WIDGETS[j][0]), s = WIDGETS[j][2]; await (s === 'small' ? w.presentSmall() : s === 'large' ? w.presentLarge() : w.presentMedium()); }
-    }else Keychain.set('bw-links', linkMode() === 'web' ? 'app' : 'web');
+    }else return openApp(['coach', 'ledger', 'jot'][i - 4], '');
   }
 }
 
 module.exports.run = async function(){
-  if(config.runsInWidget || args.widgetParameter){
+  const q = args.queryParameters || {};
+  if(!config.runsInWidget && q.app) await openApp(q.app, q.go);
+  else if(config.runsInWidget || args.widgetParameter){
     const w = await build(String(args.widgetParameter || '').trim().toLowerCase());
     if(config.runsInWidget) Script.setWidget(w); else await w.presentMedium();
   }else await menu();
